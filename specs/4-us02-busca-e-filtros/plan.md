@@ -59,7 +59,7 @@
     - Falha antes porque `buscar` não existe e a tela não busca nada.
   - Arquivos previstos: `core/models/ride-offer.ts`, `core/services/ride-offer.service.{ts,spec.ts}`, `features/passenger/ride-search/ride-search.{ts,spec.ts}`
 
-- [ ] **Tarefa 4 — mostrar o resultado agrupado pelos 3 pontos, em cartões**
+- [x] **Tarefa 4 — mostrar o resultado agrupado pelos 3 pontos, em cartões**
   - Cobre: CA1
   - Teste primeiro:
     - `ride-offer-card.spec.ts` prova que o cartão mostra o e-mail do motorista, o horário no formato "01/12 às 07:30" (montado em hora local) e "1 vaga" ou "3 vagas".

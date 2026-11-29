@@ -1,22 +1,24 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { routes } from '../../../app.routes';
 import { Neighborhood } from '../../../core/models/neighborhood';
+import { RideOffer } from '../../../core/models/ride-offer';
 import { AuthService } from '../../../core/services/auth.service';
 import { NeighborhoodService } from '../../../core/services/neighborhood.service';
 import { RideOfferService } from '../../../core/services/ride-offer.service';
 
+// Os pontos do Centro vêm fora de ordem de propósito: a tela os mostra pela ordem (order).
 const BAIRROS: Neighborhood[] = [
   {
     id: '1',
     name: 'Centro',
     pickupPoints: [
-      { id: '1', neighborhoodId: '1', label: 'Praça central', order: 1 },
       { id: '2', neighborhoodId: '1', label: 'Igreja matriz', order: 2 },
       { id: '3', neighborhoodId: '1', label: 'Terminal central', order: 3 },
+      { id: '1', neighborhoodId: '1', label: 'Praça central', order: 1 },
     ],
   },
   {
@@ -30,12 +32,47 @@ const BAIRROS: Neighborhood[] = [
   },
 ];
 
-// A busca devolve lista vazia: aqui só importa com que filtro ela é chamada.
+// Horário montado em hora local para o texto formatado não depender do fuso da máquina.
+function oferta(
+  id: string,
+  pickupPointId: string,
+  hora: number,
+  minuto: number,
+  availableSeats: number,
+): RideOffer {
+  return {
+    id,
+    driverId: `motorista${id}@alunos.utfpr.edu.br`,
+    direction: 'outbound',
+    neighborhoodId: '1',
+    pickupPointId,
+    departureTime: new Date(2026, 11, 1, hora, minuto).toISOString(),
+    totalSeats: 3,
+    availableSeats,
+    status: 'available',
+    notes: '',
+    createdAt: '2026-11-24T12:00:00.000Z',
+  };
+}
+
+// Ofertas do Centro como o service as devolve (já em ordem de horário), com os pontos
+// misturados. O Terminal central (ponto 3) fica sem oferta.
+const OFERTAS_DO_CENTRO: RideOffer[] = [
+  oferta('11', '2', 7, 0, 3),
+  oferta('12', '1', 7, 15, 1),
+  oferta('13', '2', 7, 30, 2),
+  oferta('14', '1', 8, 0, 3),
+];
+
+// Por padrão a busca devolve lista vazia: aí só importa com que filtro ela é chamada.
 let buscar: ReturnType<typeof vi.fn>;
 
 function configurar(comSessao: boolean): void {
   buscar = vi.fn(() => of([]));
   TestBed.configureTestingModule({
+    // O @defer do resultado só muda de estado quando o teste manda (render), sem esperar o
+    // navegador ficar ocioso.
+    deferBlockBehavior: DeferBlockBehavior.Manual,
     providers: [
       provideRouter(routes, withComponentInputBinding()),
       {
@@ -97,7 +134,7 @@ describe('RideSearch (tela da busca)', () => {
     expect(raiz.querySelectorAll('app-ride-offer-card')).toHaveLength(0);
   });
 
-  describe('CA5: o resultado se atualiza na hora, sem botão de confirmar', () => {
+  describe('com sessão e a busca aberta', () => {
     let harness: RouterTestingHarness;
     let raiz: HTMLElement;
 
@@ -134,28 +171,100 @@ describe('RideSearch (tela da busca)', () => {
       await atualizar();
     }
 
-    it('sem bairro não busca; escolher um bairro busca com o sentido e o bairro, e o aviso para escolher o bairro some', async () => {
-      expect(buscar).not.toHaveBeenCalled();
+    describe('CA5: o resultado se atualiza na hora, sem botão de confirmar', () => {
+      it('sem bairro não busca; escolher um bairro busca com o sentido e o bairro, e o aviso para escolher o bairro some', async () => {
+        expect(buscar).not.toHaveBeenCalled();
 
-      await escolherBairro('Centro');
+        await escolherBairro('Centro');
 
-      expect(buscar).toHaveBeenCalledTimes(1);
-      expect(buscar).toHaveBeenLastCalledWith({ direction: 'outbound', neighborhoodId: '1' });
-      expect(raiz.textContent).not.toContain('Escolha um bairro para ver as caronas.');
-      expect(raiz.querySelector('button[type="submit"]')).toBeNull();
+        expect(buscar).toHaveBeenCalledTimes(1);
+        expect(buscar).toHaveBeenLastCalledWith({ direction: 'outbound', neighborhoodId: '1' });
+        expect(raiz.textContent).not.toContain('Escolha um bairro para ver as caronas.');
+        expect(raiz.querySelector('button[type="submit"]')).toBeNull();
+      });
+
+      it('trocar o sentido e depois o bairro busca de novo, cada vez com o filtro novo', async () => {
+        await escolherBairro('Centro');
+        await escolherSentido('Volta');
+
+        expect(buscar).toHaveBeenCalledTimes(2);
+        expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '1' });
+
+        await escolherBairro('Vila Nova');
+
+        expect(buscar).toHaveBeenCalledTimes(3);
+        expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '2' });
+      });
     });
 
-    it('trocar o sentido e depois o bairro busca de novo, cada vez com o filtro novo', async () => {
-      await escolherBairro('Centro');
-      await escolherSentido('Volta');
+    describe('CA1: o resultado aparece agrupado pelos 3 pontos do bairro, em cartões', () => {
+      // O texto que o usuário lê, com os espaços normalizados (não depende do layout).
+      function texto(elemento: Element | null): string {
+        return (elemento?.textContent ?? '').replace(/\s+/g, ' ').trim();
+      }
 
-      expect(buscar).toHaveBeenCalledTimes(2);
-      expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '1' });
+      // Cada ponto do resultado, na ordem da tela: o grupo é achado pelo rótulo acessível
+      // (aria-labelledby aponta para o título do ponto), não pela posição do título no DOM.
+      function pontosDoResultado(): { ponto: string; cartoes: string[]; vazio: boolean }[] {
+        return Array.from(raiz.querySelectorAll('[aria-labelledby]')).map((grupo) => {
+          const titulo = raiz.querySelector(`[id="${grupo.getAttribute('aria-labelledby')}"]`);
+          return {
+            ponto: texto(titulo),
+            cartoes: Array.from(grupo.querySelectorAll('app-ride-offer-card')).map(texto),
+            vazio: texto(grupo).includes('Nenhuma carona neste ponto.'),
+          };
+        });
+      }
 
-      await escolherBairro('Vila Nova');
+      // Os cartões de um ponto, na ordem da tela: cada um mostra as informações esperadas
+      // (motorista, horário, vagas), procuradas como texto contido no cartão.
+      function conferirCartoes(cartoes: string[], esperados: string[][]): void {
+        expect(cartoes).toHaveLength(esperados.length);
+        esperados.forEach((informacoes, posicao) => {
+          for (const informacao of informacoes) {
+            expect(cartoes[posicao], `cartão ${posicao + 1}`).toContain(informacao);
+          }
+        });
+      }
 
-      expect(buscar).toHaveBeenCalledTimes(3);
-      expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '2' });
+      // O bloco @defer do resultado termina de carregar (o código do cartão chegou).
+      async function carregarResultado(): Promise<void> {
+        const blocos = await harness.fixture.getDeferBlocks();
+        expect(blocos, 'blocos @defer').toHaveLength(1);
+        await blocos[0].render(DeferBlockState.Complete);
+        await atualizar();
+      }
+
+      it('num bairro com ofertas, mostra só os 3 pontos dele na ordem, cada um com os seus cartões em ordem de horário, e o ponto sem oferta avisa', async () => {
+        buscar.mockReturnValue(of(OFERTAS_DO_CENTRO));
+
+        await escolherBairro('Centro');
+        await carregarResultado();
+
+        expect(raiz.querySelectorAll('app-ride-offer-card')).toHaveLength(4);
+        const pontos = pontosDoResultado();
+        expect(pontos.map(({ ponto }) => ponto)).toEqual([
+          'Praça central',
+          'Igreja matriz',
+          'Terminal central',
+        ]);
+        const [praca, igreja, terminal] = pontos;
+
+        conferirCartoes(praca.cartoes, [
+          ['motorista12@alunos.utfpr.edu.br', '01/12 às 07:15', '1 vaga'],
+          ['motorista14@alunos.utfpr.edu.br', '01/12 às 08:00', '3 vagas'],
+        ]);
+        expect(praca.vazio).toBe(false);
+
+        conferirCartoes(igreja.cartoes, [
+          ['motorista11@alunos.utfpr.edu.br', '01/12 às 07:00', '3 vagas'],
+          ['motorista13@alunos.utfpr.edu.br', '01/12 às 07:30', '2 vagas'],
+        ]);
+        expect(igreja.vazio).toBe(false);
+
+        conferirCartoes(terminal.cartoes, []);
+        expect(terminal.vazio).toBe(true);
+      });
     });
   });
 });

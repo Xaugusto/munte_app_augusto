@@ -10,6 +10,24 @@
   />
 
   @if (neighborhoodId()) {
+    <!-- O código do cartão sai do pacote inicial (ID9): sem gatilho, o @defer usa "on idle" e o
+    baixa assim que o navegador fica ocioso depois de um bairro ser escolhido. -->
+    @defer {
+      @for (grupo of grupos(); track grupo.ponto.id) {
+        <section class="flex flex-col gap-2" [attr.aria-labelledby]="'ponto-' + grupo.ponto.id">
+          <h2 [id]="'ponto-' + grupo.ponto.id" class="text-lg font-semibold text-texto">
+            {{ grupo.ponto.label }}
+          </h2>
+          @for (oferta of grupo.ofertas; track oferta.id) {
+            <app-ride-offer-card [oferta]="oferta" />
+          } @empty {
+            <p class="text-sm text-texto-suave">Nenhuma carona neste ponto.</p>
+          }
+        </section>
+      }
+    } @loading {
+      <p class="text-base text-texto-suave">Preparando os resultados…</p>
+    }
   } @else {
     <p class="text-base text-texto-suave">Escolha um bairro para ver as caronas.</p>
   }

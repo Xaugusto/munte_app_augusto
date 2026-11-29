@@ -1,17 +1,25 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Observable, map, of, switchMap } from 'rxjs';
+import { PickupPoint } from '../../../core/models/neighborhood';
 import { FiltroBusca, RideDirection, RideOffer } from '../../../core/models/ride-offer';
 import { NeighborhoodService } from '../../../core/services/neighborhood.service';
 import { RideOfferService } from '../../../core/services/ride-offer.service';
+import { RideOfferCard } from '../ride-offer-card/ride-offer-card';
 import { RideSearchFilter } from '../ride-search-filter/ride-search-filter';
 
 // O que a busca tem para mostrar: nada ainda (sem bairro) ou as ofertas do filtro.
 type ResultadoBusca = { estado: 'sem-bairro' } | { estado: 'ok'; ofertas: RideOffer[] };
 
+// Um ponto do bairro com as ofertas que saem dele.
+interface GrupoDoPonto {
+  ponto: PickupPoint;
+  ofertas: RideOffer[];
+}
+
 @Component({
   selector: 'app-ride-search',
-  imports: [RideSearchFilter],
+  imports: [RideSearchFilter, RideOfferCard],
   templateUrl: './ride-search.html',
 })
 export class RideSearch {
@@ -37,6 +45,24 @@ export class RideSearch {
     toObservable(this.filtro).pipe(switchMap((filtro) => this.buscar(filtro))),
     { initialValue: { estado: 'sem-bairro' } as ResultadoBusca },
   );
+
+  // Os 3 pontos do bairro escolhido, na ordem dos pontos, cada um com as suas ofertas (CA1).
+  // As ofertas já vêm em ordem de horário do service, e o filter mantém essa ordem.
+  protected readonly grupos = computed<GrupoDoPonto[]>(() => {
+    const resultado = this.resultado();
+    if (resultado.estado !== 'ok') {
+      return [];
+    }
+    const pontos =
+      this.neighborhoods().find((neighborhood) => neighborhood.id === this.neighborhoodId())
+        ?.pickupPoints ?? [];
+    return [...pontos]
+      .sort((a, b) => a.order - b.order)
+      .map((ponto) => ({
+        ponto,
+        ofertas: resultado.ofertas.filter((oferta) => oferta.pickupPointId === ponto.id),
+      }));
+  });
 
   private buscar(filtro: FiltroBusca): Observable<ResultadoBusca> {
     if (!filtro.neighborhoodId) {
