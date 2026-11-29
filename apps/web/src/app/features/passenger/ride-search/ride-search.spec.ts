@@ -66,9 +66,18 @@ const OFERTAS_DO_CENTRO: RideOffer[] = [
 
 // Por padrão a busca devolve lista vazia: aí só importa com que filtro ela é chamada.
 let buscar: ReturnType<typeof vi.fn>;
+// A tela de detalhes (US01) carrega a oferta pelo id: devolve a oferta 13 do Centro.
+let buscarPorId: ReturnType<typeof vi.fn>;
 
 function configurar(comSessao: boolean): void {
   buscar = vi.fn(() => of([]));
+  buscarPorId = vi.fn(() =>
+    of({
+      ...oferta('13', '2', 7, 30, 2),
+      neighborhood: { id: '1', name: 'Centro' },
+      pickupPoint: { id: '2', neighborhoodId: '1', label: 'Igreja matriz', order: 2 },
+    }),
+  );
   TestBed.configureTestingModule({
     // O @defer do resultado só muda de estado quando o teste manda (render), sem esperar o
     // navegador ficar ocioso.
@@ -83,7 +92,7 @@ function configurar(comSessao: boolean): void {
         },
       },
       { provide: NeighborhoodService, useValue: { listar: () => of(BAIRROS) } },
-      { provide: RideOfferService, useValue: { buscar } },
+      { provide: RideOfferService, useValue: { buscar, buscarPorId } },
     ],
   });
 }
@@ -345,6 +354,30 @@ describe('RideSearch (tela da busca)', () => {
         expect(texto(raiz)).not.toContain('Nenhuma carona encontrada');
         expect(raiz.querySelectorAll('app-ride-offer-card')).toHaveLength(0);
         expect(buscar).toHaveBeenCalledTimes(buscasAntes);
+      });
+    });
+
+    describe('CA6: tocar num cartão abre os detalhes da oferta', () => {
+      it('leva a /ofertas/<id> e abre a tela de detalhes da US01 com aquela oferta', async () => {
+        buscar.mockReturnValue(of(OFERTAS_DO_CENTRO));
+        await escolherBairro('Centro');
+        await carregarResultado();
+
+        const cartao = Array.from(raiz.querySelectorAll('app-ride-offer-card')).find((c) =>
+          texto(c).includes('motorista13@alunos.utfpr.edu.br'),
+        );
+        const alvo = cartao?.querySelector<HTMLButtonElement>('button');
+        expect(alvo, 'cartão da oferta 13').toBeTruthy();
+        alvo!.click();
+        await atualizar();
+
+        expect(TestBed.inject(Router).url).toBe('/ofertas/13');
+        const detalhes = harness.routeNativeElement?.querySelector('app-ride-offer-detail');
+        expect(detalhes, 'tela de detalhes').toBeTruthy();
+        expect(buscarPorId).toHaveBeenCalledWith('13');
+        expect(texto(detalhes)).toContain('Oferta de carona');
+        expect(texto(detalhes)).toContain('Igreja matriz');
+        expect(harness.routeNativeElement?.querySelector('app-ride-search')).toBeNull();
       });
     });
   });

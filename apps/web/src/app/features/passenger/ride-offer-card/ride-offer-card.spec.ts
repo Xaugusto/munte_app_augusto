@@ -67,4 +67,14 @@ describe('RideOfferCard (cartão de uma oferta)', () => {
 
     expect(cartao.type).toBe('button');
   });
+
+  it('CA6: tocar no cartão avisa o pai com o id da oferta (selecionada)', () => {
+    const selecionadas: string[] = [];
+    fixture.componentInstance.selecionada.subscribe((id) => selecionadas.push(id));
+    const cartao = mostrar(oferta({ id: '7' }));
+
+    cartao.click();
+
+    expect(selecionadas).toEqual(['7']);
+  });
 });

@@ -72,7 +72,7 @@
   - Teste primeiro: `ride-search.spec.ts` prova que, num bairro sem ofertas no sentido escolhido, aparece só "Nenhuma carona encontrada" (sem os 3 pontos); que "Ver a Volta" troca para Volta, mantendo o bairro, e busca de novo, e que em Volta o atalho vira "Ver a Ida"; e que "Limpar filtro" volta ao estado do CA4. Falha antes porque a lista vazia não é tratada.
   - Arquivos previstos: `features/passenger/ride-search/ride-search.{ts,html,spec.ts}`
 
-- [ ] **Tarefa 6 — abrir os detalhes da oferta pelo cartão**
+- [x] **Tarefa 6 — abrir os detalhes da oferta pelo cartão**
   - Cobre: CA6
   - Teste primeiro: `ride-offer-card.spec.ts` prova que tocar no cartão emite `selecionada` com o `id` da oferta; `ride-search.spec.ts` prova, com as rotas reais, que tocar num cartão leva a `/ofertas/<id>`. Falha antes porque o cartão não avisa o clique.
   - Arquivos previstos: `features/passenger/ride-offer-card/ride-offer-card.{ts,html,spec.ts}`, `features/passenger/ride-search/ride-search.{ts,html,spec.ts}`

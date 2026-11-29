@@ -1,5 +1,6 @@
 <button
   type="button"
+  (click)="selecionada.emit(oferta().id)"
   class="flex w-full flex-col gap-1 rounded-lg border border-borda bg-superficie p-4 text-left hover:border-primaria focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
 >
   <span class="text-base font-semibold text-texto">{{ oferta().driverId }}</span>

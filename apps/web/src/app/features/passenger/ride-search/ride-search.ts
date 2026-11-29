@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { Observable, map, of, switchMap } from 'rxjs';
 import { PickupPoint } from '../../../core/models/neighborhood';
 import { FiltroBusca, RideDirection, RideOffer } from '../../../core/models/ride-offer';
@@ -24,6 +25,7 @@ interface GrupoDoPonto {
 })
 export class RideSearch {
   private readonly rideOfferService = inject(RideOfferService);
+  private readonly router = inject(Router);
 
   // TODO #35: bairros e pontos de exemplo do json-server, e não os 23 bairros reais da RN02.
   protected readonly neighborhoods = toSignal(inject(NeighborhoodService).listar(), {
@@ -85,6 +87,11 @@ export class RideSearch {
   protected limparFiltro(): void {
     this.direction.set('outbound');
     this.neighborhoodId.set('');
+  }
+
+  // O cartão só avisa qual oferta foi tocada (ID14): a busca abre os detalhes dela (CA6).
+  protected abrirOferta(id: string): void {
+    void this.router.navigate(['/ofertas', id]);
   }
 
   private buscar(filtro: FiltroBusca): Observable<ResultadoBusca> {

@@ -41,7 +41,7 @@
               {{ grupo.ponto.label }}
             </h2>
             @for (oferta of grupo.ofertas; track oferta.id) {
-              <app-ride-offer-card [oferta]="oferta" />
+              <app-ride-offer-card [oferta]="oferta" (selecionada)="abrirOferta($event)" />
             } @empty {
               <p class="text-sm text-texto-suave">Nenhuma carona neste ponto.</p>
             }
