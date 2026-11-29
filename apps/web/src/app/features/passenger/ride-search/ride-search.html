@@ -1,0 +1,13 @@
+<section
+  class="mx-auto flex w-full max-w-md flex-col gap-4 rounded-lg border border-borda bg-superficie p-6"
+>
+  <h1 class="text-2xl font-semibold text-texto">Buscar caronas</h1>
+
+  <app-ride-search-filter
+    [neighborhoods]="neighborhoods()"
+    [(direction)]="direction"
+    [(neighborhoodId)]="neighborhoodId"
+  />
+
+  <p class="text-base text-texto-suave">Escolha um bairro para ver as caronas.</p>
+</section>

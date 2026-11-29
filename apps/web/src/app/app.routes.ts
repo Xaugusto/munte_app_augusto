@@ -31,6 +31,12 @@ export const routes: Routes = [
         canActivate: [authGuard],
         canDeactivate: [confirmarDescarteGuard],
       },
+      {
+        path: 'caronas',
+        loadComponent: () =>
+          import('./features/passenger/ride-search/ride-search').then((m) => m.RideSearch),
+        canActivate: [authGuard],
+      },
       // Depois de ofertas/nova: senão "nova" seria lida como o :id de uma oferta.
       {
         path: 'ofertas/:id',
