@@ -5,4 +5,4 @@
 | — | `00-setup` | implementada | scaffold do projeto (manutenção) |
 | #8 | `8-us12-autenticacao-email-institucional` | implementada | mesclada na `develop` pelo PR #32 |
 | #3 | `3-us01-motorista-cadastra-oferta` | implementada | 10 tarefas concluídas; aguarda auditor final e PR para a `develop` |
-| #4 | `4-us02-busca-e-filtros` | rascunho | aguardando a aprovação da equipe |
+| #4 | `4-us02-busca-e-filtros` | aprovada | 
