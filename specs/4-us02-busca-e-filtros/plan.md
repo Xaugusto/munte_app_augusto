@@ -37,7 +37,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — fazer da casca a rota pai das telas**
+- [x] **Tarefa 1 — fazer da casca a rota pai das telas**
   - Cobre: passo técnico (ID18) que destrava a tela da busca dentro da casca; não muda nenhum comportamento visível.
   - Teste primeiro: `shell.spec.ts` prova, com as rotas reais, que `/entrar` e `/inicio` (com sessão) aparecem dentro do `<main>` da casca, com o Header e o Footer em volta, e que a casca é a rota pai dessas telas. Falha antes porque não existe `Shell` nem rota pai. As suítes que já existem continuam verdes.
   - Arquivos previstos: `shared/components/shell/shell.{ts,html,spec.ts}`, `app.{ts,html}`, `app.routes.ts`; specs existentes que contam elementos da tela, se a casca entrar no que elas renderizam.

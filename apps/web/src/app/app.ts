@@ -1,12 +1,10 @@
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { Footer } from './shared/components/footer/footer';
-import { Header } from './shared/components/header/header';
 
+// A casca (Header, <main> e Footer) não fica aqui: ela é a rota pai das telas (Shell, ID18).
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, Header, Footer],
+  imports: [RouterOutlet],
   templateUrl: './app.html',
-  host: { class: 'flex min-h-screen flex-col bg-background text-texto' },
 })
 export class App {}
