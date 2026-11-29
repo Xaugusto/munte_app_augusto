@@ -2,11 +2,12 @@ import { signal } from '@angular/core';
 import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { routes } from '../../../app.routes';
 import { Neighborhood } from '../../../core/models/neighborhood';
-import { RideOffer } from '../../../core/models/ride-offer';
+import { FiltroBusca, RideOffer } from '../../../core/models/ride-offer';
 import { AuthService } from '../../../core/services/auth.service';
+import { FiltroBuscaService } from '../../../core/services/filtro-busca.service';
 import { NeighborhoodService } from '../../../core/services/neighborhood.service';
 import { RideOfferService } from '../../../core/services/ride-offer.service';
 
@@ -68,9 +69,12 @@ const OFERTAS_DO_CENTRO: RideOffer[] = [
 let buscar: ReturnType<typeof vi.fn>;
 // A tela de detalhes (US01) carrega a oferta pelo id: devolve a oferta 13 do Centro.
 let buscarPorId: ReturnType<typeof vi.fn>;
+// Por padrão os bairros chegam na hora; um teste pode trocar por um Subject e entregá-los depois.
+let listar: ReturnType<typeof vi.fn>;
 
 function configurar(comSessao: boolean): void {
   buscar = vi.fn(() => of([]));
+  listar = vi.fn(() => of(BAIRROS));
   buscarPorId = vi.fn(() =>
     of({
       ...oferta('13', '2', 7, 30, 2),
@@ -91,7 +95,7 @@ function configurar(comSessao: boolean): void {
           autenticado: signal(comSessao),
         },
       },
-      { provide: NeighborhoodService, useValue: { listar: () => of(BAIRROS) } },
+      { provide: NeighborhoodService, useValue: { listar } },
       { provide: RideOfferService, useValue: { buscar, buscarPorId } },
     ],
   });
@@ -104,7 +108,16 @@ function telaDaBusca(harness: RouterTestingHarness): HTMLElement {
   return tela!;
 }
 
+// O filtro lembrado mora no localStorage (FiltroBuscaService de verdade): cada teste começa sem
+// lembrança, para o filtro escolhido num teste não abrir o seguinte.
+function filtroLembrado(): ReturnType<FiltroBuscaService['ler']> {
+  return TestBed.inject(FiltroBuscaService).ler();
+}
+
 describe('RideSearch (tela da busca)', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
   it('CA10: sem sessão, abrir /caronas leva à tela Entrar', async () => {
     configurar(false);
     const harness = await RouterTestingHarness.create();
@@ -141,6 +154,202 @@ describe('RideSearch (tela da busca)', () => {
 
     expect(raiz.textContent).toContain('Escolha um bairro para ver as caronas.');
     expect(raiz.querySelectorAll('app-ride-offer-card')).toHaveLength(0);
+  });
+
+  describe('CA7: com um filtro lembrado neste navegador, a busca abre com ele', () => {
+    // Abre /caronas como depois de recarregar a página: o filtro já está no localStorage. Os
+    // blocos @defer terminam de carregar, para o resultado aparecer se houver um.
+    async function abrirComLembrado(
+      lembrado: FiltroBusca,
+      ofertas: RideOffer[] = [],
+    ): Promise<HTMLElement> {
+      configurar(true);
+      buscar.mockReturnValue(of(ofertas));
+      TestBed.inject(FiltroBuscaService).lembrar(lembrado);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/caronas');
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      for (const bloco of await harness.fixture.getDeferBlocks()) {
+        await bloco.render(DeferBlockState.Complete);
+      }
+      harness.detectChanges();
+      return telaDaBusca(harness);
+    }
+
+    function marcados(raiz: HTMLElement): string[] {
+      return Array.from(raiz.querySelectorAll<HTMLInputElement>('input[type="radio"]'))
+        .filter((radio) => radio.checked)
+        .map((radio) => radio.closest('label')?.textContent?.trim() ?? '');
+    }
+
+    it('o sentido e o bairro lembrados vêm marcados, a busca já é feita com eles e o resultado aparece', async () => {
+      const raiz = await abrirComLembrado(
+        { direction: 'return', neighborhoodId: '1' },
+        OFERTAS_DO_CENTRO,
+      );
+
+      expect(marcados(raiz)).toEqual(['Volta']);
+      const bairro = raiz.querySelector<HTMLSelectElement>('select')!;
+      expect(bairro.value).toBe('1');
+      expect(bairro.selectedOptions[0]?.textContent?.trim()).toBe('Centro');
+      expect(buscar).toHaveBeenCalledTimes(1);
+      expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '1' });
+      expect(raiz.textContent).not.toContain('Escolha um bairro para ver as caronas.');
+      expect(raiz.querySelectorAll('app-ride-offer-card')).toHaveLength(4);
+    });
+
+    it('um bairro lembrado que não existe mais abre como no CA4, sem buscar', async () => {
+      const raiz = await abrirComLembrado({ direction: 'return', neighborhoodId: '99' });
+
+      expect(marcados(raiz)).toEqual(['Ida']);
+      const bairro = raiz.querySelector<HTMLSelectElement>('select')!;
+      expect(bairro.value).toBe('');
+      expect(bairro.selectedOptions[0]?.textContent?.trim()).toBe('Selecione');
+      expect(raiz.textContent).toContain('Escolha um bairro para ver as caronas.');
+      expect(raiz.querySelectorAll('app-ride-offer-card')).toHaveLength(0);
+      expect(buscar).not.toHaveBeenCalled();
+      expect(filtroLembrado(), 'a lembrança do bairro que não existe mais').toBeNull();
+    });
+  });
+
+  describe('CA7: os bairros chegam depois de a busca abrir', () => {
+    let harness: RouterTestingHarness;
+    let bairros$: Subject<Neighborhood[]>;
+
+    // Abre /caronas com a lista de bairros ainda a caminho: ela só chega com chegarBairros().
+    async function abrir(lembrado?: FiltroBusca): Promise<void> {
+      configurar(true);
+      bairros$ = new Subject<Neighborhood[]>();
+      listar.mockReturnValue(bairros$);
+      if (lembrado) {
+        TestBed.inject(FiltroBuscaService).lembrar(lembrado);
+      }
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/caronas');
+      await atualizar();
+    }
+
+    async function atualizar(): Promise<void> {
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    }
+
+    // Cada emissão é uma lista nova (outra referência), como numa nova resposta do servidor.
+    async function chegarBairros(lista: Neighborhood[] = BAIRROS): Promise<void> {
+      bairros$.next([...lista]);
+      await atualizar();
+    }
+
+    function raiz(): HTMLElement {
+      return telaDaBusca(harness);
+    }
+
+    function sentidoMarcado(): string[] {
+      return Array.from(raiz().querySelectorAll<HTMLInputElement>('input[type="radio"]'))
+        .filter((radio) => radio.checked)
+        .map((radio) => radio.closest('label')?.textContent?.trim() ?? '');
+    }
+
+    function bairroMarcado(): string {
+      return raiz().querySelector<HTMLSelectElement>('select')!.value;
+    }
+
+    async function escolherSentido(rotulo: string): Promise<void> {
+      const label = Array.from(raiz().querySelectorAll('label')).find(
+        (l) => l.textContent?.trim() === rotulo,
+      );
+      label!.querySelector<HTMLInputElement>('input[type="radio"]')!.click();
+      await atualizar();
+    }
+
+    async function escolherBairro(id: string): Promise<void> {
+      const bairro = raiz().querySelector<HTMLSelectElement>('select')!;
+      bairro.value = id;
+      bairro.dispatchEvent(new Event('change'));
+      await atualizar();
+    }
+
+    it('com um filtro lembrado, nada é buscado nem esquecido antes da lista; quando ela chega, o filtro lembrado vem marcado e a busca é feita com ele', async () => {
+      await abrir({ direction: 'return', neighborhoodId: '1' });
+
+      expect(buscar).not.toHaveBeenCalled();
+      expect(bairroMarcado()).toBe('');
+      expect(filtroLembrado(), 'a lembrança antes da lista chegar').toEqual({
+        direction: 'return',
+        neighborhoodId: '1',
+      });
+
+      await chegarBairros();
+
+      expect(sentidoMarcado()).toEqual(['Volta']);
+      expect(bairroMarcado()).toBe('1');
+      expect(buscar).toHaveBeenCalledTimes(1);
+      expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '1' });
+      expect(filtroLembrado()).toEqual({ direction: 'return', neighborhoodId: '1' });
+    });
+
+    it('o sentido que o carona marca antes de a lista chegar continua marcado quando ela chega, e quando ela chega de novo', async () => {
+      await abrir({ direction: 'outbound', neighborhoodId: '1' });
+
+      await escolherSentido('Volta');
+      await chegarBairros();
+
+      expect(sentidoMarcado()).toEqual(['Volta']);
+      expect(bairroMarcado()).toBe('1');
+      expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '1' });
+
+      await chegarBairros();
+
+      expect(sentidoMarcado()).toEqual(['Volta']);
+      expect(bairroMarcado()).toBe('1');
+      expect(buscar).toHaveBeenCalledTimes(1);
+    });
+
+    it('uma nova chegada da lista não apaga o filtro que o carona escolheu', async () => {
+      await abrir();
+      await chegarBairros();
+      await escolherBairro('2');
+      await escolherSentido('Volta');
+      const buscasAntes = buscar.mock.calls.length;
+
+      await chegarBairros();
+
+      expect(sentidoMarcado()).toEqual(['Volta']);
+      expect(bairroMarcado()).toBe('2');
+      expect(buscar).toHaveBeenCalledTimes(buscasAntes);
+      expect(filtroLembrado()).toEqual({ direction: 'return', neighborhoodId: '2' });
+    });
+
+    it('uma nova lista sem o bairro lembrado na abertura não apaga o filtro escolhido depois, nem a lembrança dele', async () => {
+      await abrir({ direction: 'return', neighborhoodId: '1' });
+      await chegarBairros();
+      await escolherBairro('2');
+
+      await chegarBairros(BAIRROS.filter((neighborhood) => neighborhood.id !== '1'));
+
+      expect(sentidoMarcado()).toEqual(['Volta']);
+      expect(bairroMarcado()).toBe('2');
+      expect(filtroLembrado()).toEqual({ direction: 'return', neighborhoodId: '2' });
+    });
+
+    it('um bairro lembrado que não existe mais só é esquecido quando a lista chega, e a busca abre como no CA4', async () => {
+      await abrir({ direction: 'return', neighborhoodId: '99' });
+
+      expect(filtroLembrado(), 'a lembrança antes da lista chegar').toEqual({
+        direction: 'return',
+        neighborhoodId: '99',
+      });
+
+      await chegarBairros();
+
+      expect(filtroLembrado()).toBeNull();
+      expect(sentidoMarcado()).toEqual(['Ida']);
+      expect(bairroMarcado()).toBe('');
+      expect(raiz().textContent).toContain('Escolha um bairro para ver as caronas.');
+      expect(buscar).not.toHaveBeenCalled();
+    });
   });
 
   describe('com sessão e a busca aberta', () => {
@@ -378,6 +587,51 @@ describe('RideSearch (tela da busca)', () => {
         expect(texto(detalhes)).toContain('Oferta de carona');
         expect(texto(detalhes)).toContain('Igreja matriz');
         expect(harness.routeNativeElement?.querySelector('app-ride-search')).toBeNull();
+      });
+    });
+
+    describe('CA7: o último filtro fica lembrado neste navegador', () => {
+      it('sem bairro não lembra nada; escolher o bairro e depois trocar o sentido lembra cada filtro novo', async () => {
+        expect(filtroLembrado()).toBeNull();
+
+        await escolherBairro('Centro');
+        expect(filtroLembrado()).toEqual({ direction: 'outbound', neighborhoodId: '1' });
+
+        await escolherSentido('Volta');
+        expect(filtroLembrado()).toEqual({ direction: 'return', neighborhoodId: '1' });
+
+        await escolherBairro('Vila Nova');
+        expect(filtroLembrado()).toEqual({ direction: 'return', neighborhoodId: '2' });
+      });
+
+      it('"Limpar filtro" apaga a lembrança, e ela continua apagada', async () => {
+        await escolherBairro('Centro');
+        await carregarResultado();
+        expect(filtroLembrado()).not.toBeNull();
+
+        await tocar('Limpar filtro');
+        await atualizar();
+
+        expect(filtroLembrado()).toBeNull();
+      });
+
+      it('sair da busca e voltar abre com o último filtro marcado e busca com ele', async () => {
+        await escolherBairro('Vila Nova');
+        await escolherSentido('Volta');
+
+        await harness.navigateByUrl('/inicio');
+        await atualizar();
+        expect(harness.routeNativeElement?.querySelector('app-ride-search')).toBeNull();
+        buscar.mockClear();
+
+        await harness.navigateByUrl('/caronas');
+        await atualizar();
+        raiz = telaDaBusca(harness);
+
+        expect(sentidoMarcado()).toEqual(['Volta']);
+        expect(raiz.querySelector<HTMLSelectElement>('select')!.value).toBe('2');
+        expect(buscar).toHaveBeenCalledTimes(1);
+        expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '2' });
       });
     });
   });

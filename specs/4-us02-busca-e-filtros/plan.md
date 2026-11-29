@@ -77,7 +77,7 @@
   - Teste primeiro: `ride-offer-card.spec.ts` prova que tocar no cartão emite `selecionada` com o `id` da oferta; `ride-search.spec.ts` prova, com as rotas reais, que tocar num cartão leva a `/ofertas/<id>`. Falha antes porque o cartão não avisa o clique.
   - Arquivos previstos: `features/passenger/ride-offer-card/ride-offer-card.{ts,html,spec.ts}`, `features/passenger/ride-search/ride-search.{ts,html,spec.ts}`
 
-- [ ] **Tarefa 7 — lembrar o último filtro neste navegador**
+- [x] **Tarefa 7 — lembrar o último filtro neste navegador**
   - Cobre: CA7
   - Teste primeiro:
     - `filtro-busca.service.spec.ts` prova que `lembrar` grava e `ler` devolve o filtro, e que `esquecer` apaga.
