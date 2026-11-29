@@ -67,7 +67,7 @@
     - Falha antes porque não há cartão nem agrupamento.
   - Arquivos previstos: `features/passenger/ride-offer-card/ride-offer-card.{ts,html,spec.ts}`, `features/passenger/ride-search/ride-search.{ts,html,spec.ts}`
 
-- [ ] **Tarefa 5 — avisar "Nenhuma carona encontrada", com os atalhos**
+- [x] **Tarefa 5 — avisar "Nenhuma carona encontrada", com os atalhos**
   - Cobre: CA2
   - Teste primeiro: `ride-search.spec.ts` prova que, num bairro sem ofertas no sentido escolhido, aparece só "Nenhuma carona encontrada" (sem os 3 pontos); que "Ver a Volta" troca para Volta, mantendo o bairro, e busca de novo, e que em Volta o atalho vira "Ver a Ida"; e que "Limpar filtro" volta ao estado do CA4. Falha antes porque a lista vazia não é tratada.
   - Arquivos previstos: `features/passenger/ride-search/ride-search.{ts,html,spec.ts}`

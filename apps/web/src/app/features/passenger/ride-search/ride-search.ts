@@ -64,6 +64,29 @@ export class RideSearch {
       }));
   });
 
+  // O bairro não tem nenhuma oferta no sentido escolhido: no lugar dos 3 pontos, só o aviso
+  // com os atalhos (CA2).
+  protected readonly semResultado = computed(() => {
+    const resultado = this.resultado();
+    return resultado.estado === 'ok' && resultado.ofertas.length === 0;
+  });
+
+  // O atalho do CA2 leva sempre ao sentido oposto ao escolhido.
+  protected readonly rotuloDoSentidoOposto = computed(() =>
+    this.direction() === 'outbound' ? 'Volta' : 'Ida',
+  );
+
+  // Troca o sentido e mantém o bairro: a troca de filtro já busca de novo (CA5).
+  protected alternarSentido(): void {
+    this.direction.update((direction) => (direction === 'outbound' ? 'return' : 'outbound'));
+  }
+
+  // Volta ao estado inicial do CA4: "Ida" marcado e nenhum bairro escolhido.
+  protected limparFiltro(): void {
+    this.direction.set('outbound');
+    this.neighborhoodId.set('');
+  }
+
   private buscar(filtro: FiltroBusca): Observable<ResultadoBusca> {
     if (!filtro.neighborhoodId) {
       return of({ estado: 'sem-bairro' });

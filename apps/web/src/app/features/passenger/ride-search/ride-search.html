@@ -10,23 +10,46 @@
   />
 
   @if (neighborhoodId()) {
-    <!-- O código do cartão sai do pacote inicial (ID9): sem gatilho, o @defer usa "on idle" e o
-    baixa assim que o navegador fica ocioso depois de um bairro ser escolhido. -->
-    @defer {
-      @for (grupo of grupos(); track grupo.ponto.id) {
-        <section class="flex flex-col gap-2" [attr.aria-labelledby]="'ponto-' + grupo.ponto.id">
-          <h2 [id]="'ponto-' + grupo.ponto.id" class="text-lg font-semibold text-texto">
-            {{ grupo.ponto.label }}
-          </h2>
-          @for (oferta of grupo.ofertas; track oferta.id) {
-            <app-ride-offer-card [oferta]="oferta" />
-          } @empty {
-            <p class="text-sm text-texto-suave">Nenhuma carona neste ponto.</p>
-          }
-        </section>
+    @if (semResultado()) {
+      <!-- Fora do @defer: o aviso não usa o cartão, e não espera o código dele chegar. -->
+      <div class="flex flex-col gap-3">
+        <p class="text-base text-texto">Nenhuma carona encontrada</p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            (click)="alternarSentido()"
+            class="rounded-lg border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto hover:border-primaria-hover hover:text-primaria-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+          >
+            Ver a {{ rotuloDoSentidoOposto() }}
+          </button>
+          <button
+            type="button"
+            (click)="limparFiltro()"
+            class="rounded-lg border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto hover:border-primaria-hover hover:text-primaria-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+          >
+            Limpar filtro
+          </button>
+        </div>
+      </div>
+    } @else {
+      <!-- O código do cartão sai do pacote inicial (ID9): sem gatilho, o @defer usa "on idle" e o
+      baixa assim que o navegador fica ocioso depois de um bairro ser escolhido. -->
+      @defer {
+        @for (grupo of grupos(); track grupo.ponto.id) {
+          <section class="flex flex-col gap-2" [attr.aria-labelledby]="'ponto-' + grupo.ponto.id">
+            <h2 [id]="'ponto-' + grupo.ponto.id" class="text-lg font-semibold text-texto">
+              {{ grupo.ponto.label }}
+            </h2>
+            @for (oferta of grupo.ofertas; track oferta.id) {
+              <app-ride-offer-card [oferta]="oferta" />
+            } @empty {
+              <p class="text-sm text-texto-suave">Nenhuma carona neste ponto.</p>
+            }
+          </section>
+        }
+      } @loading {
+        <p class="text-base text-texto-suave">Preparando os resultados…</p>
       }
-    } @loading {
-      <p class="text-base text-texto-suave">Preparando os resultados…</p>
     }
   } @else {
     <p class="text-base text-texto-suave">Escolha um bairro para ver as caronas.</p>

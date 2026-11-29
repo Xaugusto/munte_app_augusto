@@ -171,6 +171,40 @@ describe('RideSearch (tela da busca)', () => {
       await atualizar();
     }
 
+    // O texto que o usuário lê, com os espaços normalizados (não depende do layout).
+    function texto(elemento: Element | null | undefined): string {
+      return (elemento?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    // Os blocos @defer da tela terminam de carregar (o código do cartão chegou).
+    async function carregarResultado(): Promise<void> {
+      for (const bloco of await harness.fixture.getDeferBlocks()) {
+        await bloco.render(DeferBlockState.Complete);
+      }
+      await atualizar();
+    }
+
+    // O sentido marcado no filtro, pelo rótulo do rádio.
+    function sentidoMarcado(): string[] {
+      return Array.from(raiz.querySelectorAll<HTMLInputElement>('input[type="radio"]'))
+        .filter((radio) => radio.checked)
+        .map((radio) => texto(radio.closest('label')));
+    }
+
+    // Um botão da tela pelo texto que ele mostra.
+    function botao(rotulo: string): HTMLButtonElement | undefined {
+      return Array.from(raiz.querySelectorAll<HTMLButtonElement>('button')).find(
+        (b) => texto(b) === rotulo,
+      );
+    }
+
+    async function tocar(rotulo: string): Promise<void> {
+      const alvo = botao(rotulo);
+      expect(alvo, `botão "${rotulo}"`).toBeTruthy();
+      alvo!.click();
+      await atualizar();
+    }
+
     describe('CA5: o resultado se atualiza na hora, sem botão de confirmar', () => {
       it('sem bairro não busca; escolher um bairro busca com o sentido e o bairro, e o aviso para escolher o bairro some', async () => {
         expect(buscar).not.toHaveBeenCalled();
@@ -198,15 +232,10 @@ describe('RideSearch (tela da busca)', () => {
     });
 
     describe('CA1: o resultado aparece agrupado pelos 3 pontos do bairro, em cartões', () => {
-      // O texto que o usuário lê, com os espaços normalizados (não depende do layout).
-      function texto(elemento: Element | null): string {
-        return (elemento?.textContent ?? '').replace(/\s+/g, ' ').trim();
-      }
-
       // Cada ponto do resultado, na ordem da tela: o grupo é achado pelo rótulo acessível
       // (aria-labelledby aponta para o título do ponto), não pela posição do título no DOM.
       function pontosDoResultado(): { ponto: string; cartoes: string[]; vazio: boolean }[] {
-        return Array.from(raiz.querySelectorAll('[aria-labelledby]')).map((grupo) => {
+        return Array.from(raiz.querySelectorAll('section[aria-labelledby]')).map((grupo) => {
           const titulo = raiz.querySelector(`[id="${grupo.getAttribute('aria-labelledby')}"]`);
           return {
             ponto: texto(titulo),
@@ -227,18 +256,11 @@ describe('RideSearch (tela da busca)', () => {
         });
       }
 
-      // O bloco @defer do resultado termina de carregar (o código do cartão chegou).
-      async function carregarResultado(): Promise<void> {
-        const blocos = await harness.fixture.getDeferBlocks();
-        expect(blocos, 'blocos @defer').toHaveLength(1);
-        await blocos[0].render(DeferBlockState.Complete);
-        await atualizar();
-      }
-
       it('num bairro com ofertas, mostra só os 3 pontos dele na ordem, cada um com os seus cartões em ordem de horário, e o ponto sem oferta avisa', async () => {
         buscar.mockReturnValue(of(OFERTAS_DO_CENTRO));
 
         await escolherBairro('Centro');
+        expect(await harness.fixture.getDeferBlocks(), 'blocos @defer').toHaveLength(1);
         await carregarResultado();
 
         expect(raiz.querySelectorAll('app-ride-offer-card')).toHaveLength(4);
@@ -264,6 +286,65 @@ describe('RideSearch (tela da busca)', () => {
 
         conferirCartoes(terminal.cartoes, []);
         expect(terminal.vazio).toBe(true);
+      });
+    });
+
+    describe('CA2: num bairro sem ofertas no sentido escolhido, avisa "Nenhuma carona encontrada" com os atalhos', () => {
+      // A busca devolve lista vazia por padrão (configurar).
+
+      it('aparece só a mensagem com os atalhos, sem os 3 pontos', async () => {
+        await escolherBairro('Centro');
+        await carregarResultado();
+
+        expect(texto(raiz)).toContain('Nenhuma carona encontrada');
+        expect(raiz.querySelectorAll('section[aria-labelledby]')).toHaveLength(0);
+        expect(texto(raiz)).not.toContain('Nenhuma carona neste ponto.');
+        for (const ponto of ['Praça central', 'Igreja matriz', 'Terminal central']) {
+          expect(texto(raiz)).not.toContain(ponto);
+        }
+        expect(botao('Ver a Volta')?.type).toBe('button');
+        expect(botao('Limpar filtro')?.type).toBe('button');
+      });
+
+      it('"Ver a Volta" troca para Volta, mantém o bairro e busca de novo; em Volta o atalho vira "Ver a Ida"', async () => {
+        await escolherBairro('Centro');
+        await carregarResultado();
+
+        await tocar('Ver a Volta');
+        await carregarResultado();
+
+        expect(buscar).toHaveBeenCalledTimes(2);
+        expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '1' });
+        expect(sentidoMarcado()).toEqual(['Volta']);
+        expect(raiz.querySelector<HTMLSelectElement>('select')!.value).toBe('1');
+        expect(texto(raiz)).toContain('Nenhuma carona encontrada');
+        expect(botao('Ver a Volta')).toBeUndefined();
+
+        await tocar('Ver a Ida');
+        await carregarResultado();
+
+        expect(buscar).toHaveBeenCalledTimes(3);
+        expect(buscar).toHaveBeenLastCalledWith({ direction: 'outbound', neighborhoodId: '1' });
+        expect(sentidoMarcado()).toEqual(['Ida']);
+        expect(botao('Ver a Volta')).toBeTruthy();
+      });
+
+      it('"Limpar filtro" volta ao estado do CA4: "Ida" marcado, o bairro em "Selecione" e o aviso para escolher o bairro', async () => {
+        await escolherBairro('Centro');
+        await escolherSentido('Volta');
+        await carregarResultado();
+        const buscasAntes = buscar.mock.calls.length;
+
+        await tocar('Limpar filtro');
+
+        expect(sentidoMarcado()).toEqual(['Ida']);
+        const bairro = raiz.querySelector<HTMLSelectElement>('select')!;
+        expect(bairro.value).toBe('');
+        expect(texto(bairro.selectedOptions[0])).toBe('Selecione');
+        expect(texto(raiz)).toContain('Escolha um bairro para ver as caronas.');
+        expect(texto(raiz)).not.toContain('Nenhuma carona encontrada');
+        expect(raiz.querySelectorAll('app-ride-offer-card')).toHaveLength(0);
+        expect(buscar).toHaveBeenCalledTimes(buscasAntes);
       });
     });
   });
