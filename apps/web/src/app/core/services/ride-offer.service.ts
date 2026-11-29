@@ -1,8 +1,8 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, of, throwError } from 'rxjs';
+import { Observable, catchError, map, of, throwError } from 'rxjs';
 import { API_URL } from '../config/api.config';
-import { NovaRideOffer, RideOffer, RideOfferDetalhada } from '../models/ride-offer';
+import { FiltroBusca, NovaRideOffer, RideOffer, RideOfferDetalhada } from '../models/ride-offer';
 import { AuthService, FalhaDeRedeError } from './auth.service';
 
 @Injectable({ providedIn: 'root' })
@@ -47,6 +47,24 @@ export class RideOfferService {
             ? of(null)
             : throwError(() => erro),
         ),
+      );
+  }
+
+  // As ofertas "Disponível" do sentido e do bairro, em ordem de horário (o json-server 0.17
+  // filtra e ordena). O horário que já passou (ou que é agora) sai aqui, e não na tela.
+  buscar(filtro: FiltroBusca): Observable<RideOffer[]> {
+    return this.http
+      .get<RideOffer[]>(`${API_URL}/rideOffers`, {
+        params: {
+          direction: filtro.direction,
+          neighborhoodId: filtro.neighborhoodId,
+          status: 'available',
+          _sort: 'departureTime',
+          _order: 'asc',
+        },
+      })
+      .pipe(
+        map((ofertas) => ofertas.filter((oferta) => Date.parse(oferta.departureTime) > Date.now())),
       );
   }
 }

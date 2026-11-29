@@ -9,5 +9,8 @@
     [(neighborhoodId)]="neighborhoodId"
   />
 
-  <p class="text-base text-texto-suave">Escolha um bairro para ver as caronas.</p>
+  @if (neighborhoodId()) {
+  } @else {
+    <p class="text-base text-texto-suave">Escolha um bairro para ver as caronas.</p>
+  }
 </section>

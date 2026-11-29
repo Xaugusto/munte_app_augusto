@@ -7,6 +7,7 @@ import { routes } from '../../../app.routes';
 import { Neighborhood } from '../../../core/models/neighborhood';
 import { AuthService } from '../../../core/services/auth.service';
 import { NeighborhoodService } from '../../../core/services/neighborhood.service';
+import { RideOfferService } from '../../../core/services/ride-offer.service';
 
 const BAIRROS: Neighborhood[] = [
   {
@@ -29,7 +30,11 @@ const BAIRROS: Neighborhood[] = [
   },
 ];
 
+// A busca devolve lista vazia: aqui só importa com que filtro ela é chamada.
+let buscar: ReturnType<typeof vi.fn>;
+
 function configurar(comSessao: boolean): void {
+  buscar = vi.fn(() => of([]));
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes, withComponentInputBinding()),
@@ -41,6 +46,7 @@ function configurar(comSessao: boolean): void {
         },
       },
       { provide: NeighborhoodService, useValue: { listar: () => of(BAIRROS) } },
+      { provide: RideOfferService, useValue: { buscar } },
     ],
   });
 }
@@ -89,5 +95,67 @@ describe('RideSearch (tela da busca)', () => {
 
     expect(raiz.textContent).toContain('Escolha um bairro para ver as caronas.');
     expect(raiz.querySelectorAll('app-ride-offer-card')).toHaveLength(0);
+  });
+
+  describe('CA5: o resultado se atualiza na hora, sem botão de confirmar', () => {
+    let harness: RouterTestingHarness;
+    let raiz: HTMLElement;
+
+    beforeEach(async () => {
+      configurar(true);
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/caronas');
+      await atualizar();
+      raiz = telaDaBusca(harness);
+    });
+
+    async function atualizar(): Promise<void> {
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    }
+
+    async function escolherBairro(nome: string): Promise<void> {
+      const bairro = raiz.querySelector<HTMLSelectElement>('select');
+      const opcao = Array.from(bairro!.options).find((o) => o.textContent?.trim() === nome);
+      expect(opcao, `opção "${nome}"`).toBeTruthy();
+      bairro!.value = opcao!.value;
+      bairro!.dispatchEvent(new Event('change'));
+      await atualizar();
+    }
+
+    async function escolherSentido(rotulo: string): Promise<void> {
+      const label = Array.from(raiz.querySelectorAll('label')).find(
+        (l) => l.textContent?.trim() === rotulo,
+      );
+      const radio = label?.querySelector<HTMLInputElement>('input[type="radio"]');
+      expect(radio, `rádio "${rotulo}"`).toBeTruthy();
+      radio!.click();
+      await atualizar();
+    }
+
+    it('sem bairro não busca; escolher um bairro busca com o sentido e o bairro, e o aviso para escolher o bairro some', async () => {
+      expect(buscar).not.toHaveBeenCalled();
+
+      await escolherBairro('Centro');
+
+      expect(buscar).toHaveBeenCalledTimes(1);
+      expect(buscar).toHaveBeenLastCalledWith({ direction: 'outbound', neighborhoodId: '1' });
+      expect(raiz.textContent).not.toContain('Escolha um bairro para ver as caronas.');
+      expect(raiz.querySelector('button[type="submit"]')).toBeNull();
+    });
+
+    it('trocar o sentido e depois o bairro busca de novo, cada vez com o filtro novo', async () => {
+      await escolherBairro('Centro');
+      await escolherSentido('Volta');
+
+      expect(buscar).toHaveBeenCalledTimes(2);
+      expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '1' });
+
+      await escolherBairro('Vila Nova');
+
+      expect(buscar).toHaveBeenCalledTimes(3);
+      expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '2' });
+    });
   });
 });

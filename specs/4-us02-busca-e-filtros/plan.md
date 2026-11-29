@@ -51,7 +51,7 @@
     - Falha antes porque a rota, as telas e o link não existem.
   - Arquivos previstos: `shared/components/header/header.{ts,spec.ts}`, `features/passenger/ride-search/ride-search.{ts,html,spec.ts}`, `features/passenger/ride-search-filter/ride-search-filter.{ts,html,spec.ts}`, `app.routes.ts`
 
-- [ ] **Tarefa 3 — buscar no servidor as ofertas do filtro escolhido**
+- [x] **Tarefa 3 — buscar no servidor as ofertas do filtro escolhido**
   - Cobre: CA5 e a parte de dados do CA1 (só "Disponível", com horário futuro)
   - Teste primeiro:
     - `ride-offer.service.spec.ts` prova que `buscar` faz o `GET /rideOffers` com sentido, bairro, `status=available` e a ordem por horário, e que, com relógio simulado, uma oferta de horário já passado não volta.
