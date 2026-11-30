@@ -69,14 +69,14 @@ Todas nascem `Draft` — **só o aluno promove a `Ready`**.
 
 **Regras relacionadas:** RN01, RN02, RN03, RN10, RN11
 
-### US02 — busca e filtros · `Must Have` · `L` · Status: `Ready`
+### US02 — busca e filtros · `Must Have` · `L` · Status: `Live`
 
 **Como** passageiro da comunidade UTFPR, **eu quero** filtrar as ofertas navegando por Ida e Volta, selecionando um dos 23 bairros para ver os 3 pontos fixos e horários, **para que** eu possa localizar motoristas da minha região e escolher pelo horário de aula.
 
 **Critérios de aceite:**
 
-- [ ] **Dado** bairro selecionado em Ida/Volta, **quando** filtro, **então** vejo só os 3 pontos dele com motoristas, horários e vagas.
-- [ ] **Dado** bairro sem oferta em Ida/Volta, **quando** filtro, **então** vejo "Nenhuma carona encontrada" com atalho para limpar/alternar.
+- [x] **Dado** bairro selecionado em Ida/Volta, **quando** filtro, **então** vejo só os 3 pontos dele com motoristas, horários e vagas.
+- [x] **Dado** bairro sem oferta em Ida/Volta, **quando** filtro, **então** vejo "Nenhuma carona encontrada" com atalho para limpar/alternar.
 
 **Regras relacionadas:** RN01, RN02, RN04
 
@@ -270,6 +270,7 @@ Detalhe de implementação (Service Workers, tempos, canais) fica para o `archit
 | 2026-11-22 | 1.3.1 | US12 implementada (Issue #8): status `Done` e critérios de aceite marcados. |
 | 2026-11-23 | 1.4.0 | Divisão da US01 (#33): US01 fica com a oferta de um trecho (ponto, horário futuro, vagas, observações, descarte); ida e volta, "Repetir oferta habitual", pré-preenchimento por turno e bloqueio sem veículo vão para a nova US14 (`Draft`). RN03 passa a US01 e US14; RN15 passa à US14. US12 corrigida de `Done` para `Live`. |
 | 2026-11-25 | 1.4.1 | US01 implementada (Issue #3): status `Live` e critérios de aceite marcados. |
+| 2026-11-29 | 1.4.2 | US02 implementada (Issue #4): status `Live` e critérios de aceite marcados. |
 
 ---
 
