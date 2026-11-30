@@ -30,6 +30,9 @@ Hoje o aluno entra no app com uma autenticação simulada: o link de confirmaç�
 - [ ] **CA9 — Dado** que uso um e-mail fora de `@alunos.utfpr.edu.br` ou um link inválido/expirado, **quando** tento entrar, **então** vejo "e-mail não permitido ou link inválido", o acesso fica bloqueado e posso pedir outro link.
   - *Decisão da equipe:* a validade de 1 hora é configuração do Supabase; o front valida o domínio por igualdade exata, sem depender da API.
 - [ ] **CA10 — Dado** que a comunicação falha ao pedir o link, **quando** solicito acesso, **então** vejo "Não foi possível enviar o link. Verifique sua conexão e tente novamente.", posso tentar novamente e o e-mail digitado é mantido.
+  - *Decisão da equipe:* se o pedido for recusado por excesso de envios, mostrar "Muitos pedidos de link. Aguarde alguns minutos e tente novamente." e manter o e-mail digitado.
+- [ ] **CA11 — Dado** que estou conectado, **quando** o app faz uma requisição à API do app, **então** ela leva `Authorization: Bearer` com o token da sessão; sem sessão, ou em chamadas ao ViaCEP, o cabeçalho não é enviado.
+  - *Decisão da equipe:* o token só é anexado quando a URL começa com `API_URL` e há sessão ativa; o ViaCEP nunca recebe `Authorization`.
 
 ## Fora de escopo
 
@@ -37,7 +40,7 @@ Hoje o aluno entra no app com uma autenticação simulada: o link de confirmaç�
 - "Senha esquecida", senha local, cadastro manual e login por provedores sociais ou UTFApps.
 - Migração dos dados do app (json-server → Postgres/Supabase, ID22): os dados continuam no json-server nesta história.
 - Contrato dos dados do app: não há pessoa fixa a remover; `driverId` continua sendo o e-mail da sessão real do Supabase Auth, como hoje é o da sessão simulada.
-- Configuração manual no painel do Supabase (Redirect URLs, SMTP próprio, validade de 1 hora e allowlist de domínio) implementada por código no repositório: é configurada fora do PR e documentada na entrega.
+- Configuração manual de SMTP próprio e de allowlist de domínio no painel do Supabase: acompanhada nas #48 e #49, fora deste PR; a configuração a fazer agora (Redirect URLs e validade de 1 hora) está listada em "Assume que".
 - E-mails de servidor (`@utfpr.edu.br`) e de pós-graduação: o domínio `@alunos.utfpr.edu.br` é o único permitido.
 
 ## Abandono no meio
@@ -50,11 +53,13 @@ Hoje o aluno entra no app com uma autenticação simulada: o link de confirmaç�
 
 ## Assume que
 
+Configuração a fazer agora (não é premissa): cadastrar no painel do Supabase a Redirect URL local `http://localhost:4200/auth/callback` e a Redirect URL de produção (domínio definido no deploy), e ajustar a validade do link para 1 hora.
+
 | Premissa | Issue que fecha |
 | --- | --- |
-| Os dados do app continuam no json-server; a migração para Postgres/Supabase (ID22) fica para a Entrega 3. | Issue a abrir na Entrega 3 (ID22) |
-| Redirect URLs (local e produção), SMTP próprio e validade de 1 hora dependem de configuração manual no painel do Supabase. | Configuração manual no painel, sem Issue de código |
-| A restrição de domínio no Supabase depende de allowlist/`before-user-created` configurada no painel; o front valida `@alunos.utfpr.edu.br` por igualdade exata. | Configuração manual no painel, sem Issue de código |
+| Os dados do app continuam no json-server; a migração para Postgres/Supabase (ID22) fica para a Entrega 3. | #47 — `// TODO #47` no ponto de troca dos Services |
+| O envio para e-mails institucionais depende de SMTP próprio no painel; o envio padrão do Supabase não alcança os alunos. | #48 — `// TODO #48` no ponto de integração do envio |
+| A restrição de domínio no Supabase depende de allowlist/`before-user-created` configurada no painel; o front valida `@alunos.utfpr.edu.br` por igualdade exata. | #49 — `// TODO #49` no ponto de validação |
 
 ## Depende de
 
