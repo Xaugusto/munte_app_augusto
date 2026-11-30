@@ -131,7 +131,8 @@ erDiagram
 | --- | --- |
 | Frontend | Angular (standalone, Signals, RxJS) |
 | Framework CSS | Tailwind CSS |
-| Dados | json-server (MVP, Entrega 2) → Supabase (Entrega 3) |
+| Dados | json-server (MVP, Entrega 2) → Postgres/Supabase (Entrega 3) |
+| Autenticação | Supabase Auth por link de confirmação, sem senha (`docs/architecture.md` v1.6.0); até a história de login, o link ainda é simulado na tela |
 | API pública | ViaCEP (endereço do ponto de encontro pelo CEP) |
 | Testes e qualidade | Vitest, ESLint, Prettier |
 
@@ -157,7 +158,7 @@ npm run api          # terminal 1: o json-server com os dados de apps/api/db.jso
 npm start            # terminal 2: o app Angular, em http://localhost:4200
 ```
 
-Para entrar no app: na tela **Entrar**, informe um e-mail `@alunos.utfpr.edu.br`. Como ainda não há envio de e-mail (a autenticação real chega na Entrega 3), o link de confirmação aparece na própria tela; é só tocar nele.
+Para entrar no app: na tela **Entrar**, informe um e-mail `@alunos.utfpr.edu.br`. O fluxo vigente é o link de confirmação por e-mail, sem senha e sem cadastro manual; como a história de login com Supabase Auth ainda não foi implementada, o link continua aparecendo na própria tela (provisório, `docs/architecture.md` v1.6.0) — é só tocar nele.
 
 Testes e qualidade, num terceiro terminal, também na raiz:
 
