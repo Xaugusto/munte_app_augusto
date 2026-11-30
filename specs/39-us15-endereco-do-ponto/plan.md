@@ -48,7 +48,7 @@
     - Falha antes porque a falha não é tratada.
   - Arquivos previstos: `core/services/endereco.service.{ts,spec.ts}`, `features/driver/ride-offer-detail/ride-offer-detail.{ts,html,spec.ts}`
 
-- [ ] **Tarefa 3 — mostrar "Carregando endereço…" enquanto o ViaCEP não responde**
+- [x] **Tarefa 3 — mostrar "Carregando endereço…" enquanto o ViaCEP não responde**
   - Cobre: CA4
   - Teste primeiro: `ride-offer-detail.spec.ts` prova duas coisas:
     - com a consulta pendente (um `Subject`), aparece "Carregando endereço…" e os outros detalhes já estão na tela;

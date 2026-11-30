@@ -23,6 +23,9 @@
           <dt class="text-sm font-semibold text-texto-suave">Endereço</dt>
           <dd class="text-base text-texto">
             @switch (consulta.estado) {
+              @case ('carregando') {
+                Carregando endereço…
+              }
               @case ('ok') {
                 {{ consulta.endereco.logradouro }} — {{ consulta.endereco.bairro }},
                 {{ consulta.endereco.localidade }}/{{ consulta.endereco.uf }}

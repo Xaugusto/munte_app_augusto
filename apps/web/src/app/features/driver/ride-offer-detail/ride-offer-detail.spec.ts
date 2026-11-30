@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { routes } from '../../../app.routes';
 import { PONTO_NA_FACULDADE } from '../../../core/config/api.config';
 import { Endereco } from '../../../core/models/endereco';
@@ -49,12 +49,16 @@ const PONTO_COM_CEP: RideOfferDetalhada['pickupPoint'] = {
 let buscarPorId: ReturnType<typeof vi.fn>;
 let buscarPorCep: ReturnType<typeof vi.fn>;
 
-async function abrir(url: string): Promise<HTMLElement> {
+async function abrirNoHarness(url: string): Promise<RouterTestingHarness> {
   const harness = await RouterTestingHarness.create();
   await harness.navigateByUrl(url);
   await harness.fixture.whenStable();
   harness.detectChanges();
-  return harness.routeNativeElement as HTMLElement;
+  return harness;
+}
+
+async function abrir(url: string): Promise<HTMLElement> {
+  return (await abrirNoHarness(url)).routeNativeElement as HTMLElement;
 }
 
 // Valor do <dd> que acompanha o <dt> com o rótulo dado.
@@ -117,6 +121,36 @@ describe('RideOfferDetail (tela da oferta)', () => {
     expect(valorDe(raiz, 'Endereço')).toBe('Endereço indisponível.');
     expect(valorDe(raiz, 'Ponto')).toBe('Igreja matriz');
     expect(valorDe(raiz, 'Vagas')).toBe('3');
+  });
+
+  it('US15 CA4: com a consulta ao ViaCEP pendente, mostra "Carregando endereço…" e o restante dos detalhes já aparece', async () => {
+    buscarPorId.mockReturnValue(of(oferta({ pickupPoint: PONTO_COM_CEP })));
+    buscarPorCep.mockReturnValue(new Subject<Endereco | null>());
+
+    const raiz = await abrir('/ofertas/7');
+
+    expect(valorDe(raiz, 'Endereço')).toBe('Carregando endereço…');
+    expect(valorDe(raiz, 'Sentido')).toBe('Ida');
+    expect(valorDe(raiz, 'Ponto')).toBe('Igreja matriz');
+    expect(valorDe(raiz, 'Horário')).toBe('01/12 às 07:30');
+    expect(valorDe(raiz, 'Vagas')).toBe('3');
+    expect(valorDe(raiz, 'Observações')).toBe('Espero 5 minutos');
+  });
+
+  it('US15 CA4: quando a resposta do ViaCEP chega, "Carregando endereço…" dá lugar ao endereço', async () => {
+    const consulta = new Subject<Endereco | null>();
+    buscarPorId.mockReturnValue(of(oferta({ pickupPoint: PONTO_COM_CEP })));
+    buscarPorCep.mockReturnValue(consulta);
+
+    const harness = await abrirNoHarness('/ofertas/7');
+    const raiz = harness.routeNativeElement as HTMLElement;
+    expect(valorDe(raiz, 'Endereço')).toBe('Carregando endereço…');
+
+    consulta.next(ENDERECO);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(valorDe(raiz, 'Endereço')).toBe('Rua Marechal Deodoro — Centro, Curitiba/PR');
   });
 
   it('CA2: /ofertas/<id> busca a oferta do endereço e mostra sentido, bairro, ponto, horário, vagas e observações', async () => {
