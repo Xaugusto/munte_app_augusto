@@ -57,7 +57,7 @@
     Falha antes porque a espera não tem estado próprio.
   - Arquivos previstos: `features/driver/ride-offer-detail/ride-offer-detail.{ts,html,spec.ts}`
 
-- [ ] **Tarefa 4 — esconder o endereço quando o ponto não tem CEP**
+- [x] **Tarefa 4 — esconder o endereço quando o ponto não tem CEP**
   - Cobre: CA5
   - Teste primeiro: `ride-offer-detail.spec.ts` prova que, com o ponto sem `cep`, a linha "Endereço" não aparece e `buscarPorCep` não é chamado. Falha antes porque a tela consulta o ViaCEP mesmo sem CEP.
   - Arquivos previstos: `features/driver/ride-offer-detail/ride-offer-detail.{ts,html,spec.ts}`

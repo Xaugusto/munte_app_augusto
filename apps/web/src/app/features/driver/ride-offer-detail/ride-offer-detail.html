@@ -18,7 +18,8 @@
         <dt class="text-sm font-semibold text-texto-suave">Ponto</dt>
         <dd class="text-base text-texto">{{ ponto }}</dd>
       </div>
-      @if (endereco(); as consulta) {
+      @let consulta = endereco();
+      @if (consulta && consulta.estado !== 'sem-cep') {
         <div class="flex flex-col gap-1">
           <dt class="text-sm font-semibold text-texto-suave">Endereço</dt>
           <dd class="text-base text-texto">

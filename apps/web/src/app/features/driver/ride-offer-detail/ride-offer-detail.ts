@@ -10,6 +10,7 @@ import { EnderecoService } from '../../../core/services/endereco.service';
 import { RideOfferService } from '../../../core/services/ride-offer.service';
 
 type EstadoDoEndereco =
+  | { estado: 'sem-cep' }
   | { estado: 'carregando' }
   | { estado: 'ok'; endereco: Endereco }
   | { estado: 'indisponivel' };
@@ -43,11 +44,16 @@ export class RideOfferDetail {
 
   protected readonly pontoNaFaculdade = PONTO_NA_FACULDADE;
 
-  // Enquanto o ViaCEP não responde, a linha mostra a espera (startWith). CEP que o ViaCEP não
-  // conhece (null) e qualquer falha da consulta dão o mesmo aviso. O catchError fica neste fluxo
-  // interno: a falha vira estado, sem derrubar o signal nem a tela.
+  // Ponto sem CEP não consulta o ViaCEP e não tem linha de endereço. Enquanto o ViaCEP não
+  // responde, a linha mostra a espera (startWith). CEP que o ViaCEP não conhece (null) e qualquer
+  // falha da consulta dão o mesmo aviso. O catchError fica neste fluxo interno: a falha vira
+  // estado, sem derrubar o signal nem a tela.
   private enderecoDoPonto(oferta: RideOfferDetalhada): Observable<EstadoDoEndereco> {
-    return this.enderecoService.buscarPorCep(oferta.pickupPoint.cep ?? '').pipe(
+    const cep = oferta.pickupPoint.cep;
+    if (!cep) {
+      return of<EstadoDoEndereco>({ estado: 'sem-cep' });
+    }
+    return this.enderecoService.buscarPorCep(cep).pipe(
       map((endereco): EstadoDoEndereco =>
         endereco ? { estado: 'ok', endereco } : { estado: 'indisponivel' },
       ),

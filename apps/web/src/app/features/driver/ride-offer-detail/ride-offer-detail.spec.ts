@@ -153,6 +153,14 @@ describe('RideOfferDetail (tela da oferta)', () => {
     expect(valorDe(raiz, 'Endereço')).toBe('Rua Marechal Deodoro — Centro, Curitiba/PR');
   });
 
+  it('US15 CA5: ponto sem CEP não mostra a linha "Endereço" e não consulta o ViaCEP', async () => {
+    const raiz = await abrir('/ofertas/7');
+
+    expect(valorDe(raiz, 'Ponto')).toBe('Igreja matriz');
+    expect(valorDe(raiz, 'Endereço')).toBeUndefined();
+    expect(buscarPorCep).not.toHaveBeenCalled();
+  });
+
   it('CA2: /ofertas/<id> busca a oferta do endereço e mostra sentido, bairro, ponto, horário, vagas e observações', async () => {
     const raiz = await abrir('/ofertas/7');
 
