@@ -1,6 +1,6 @@
 ---
 issue: 46
-status: rascunho
+status: aprovada
 ---
 
 # US16 — entrar e criar conta
