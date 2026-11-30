@@ -1,8 +1,8 @@
 # 📄 Product Requirements Document (PRD)
 
 **Projeto:** Caronas UTFPR
-**Versão:** 1.3.0 · escopo restrito a alunos de graduação
-**Última atualização:** 2026-11-20
+**Versão:** 1.6.0 · US16 — entrar e criar conta
+**Última atualização:** 2026-11-30
 
 > 🤖 **Este documento é a fonte da verdade sobre o QUE o produto faz.** Regra de
 > negócio que não estiver aqui não existe — nem para a equipe, nem para a IA.
@@ -223,6 +223,23 @@ Contador de viagens voluntárias e estimativa de impacto no campus. Cabeçalho r
 
 **Regras relacionadas:** RN01, RN02
 
+### US16 — entrar e criar conta · `Must Have` · `M` · Status: `Draft`
+
+**Como** aluno de graduação da UTFPR, **eu quero** entrar e criar conta com meu e-mail institucional, **para que** meu vínculo seja verificado por link de confirmação e eu use o aplicativo com a mesma conta, sem cadastro manual nem senha.
+
+**Critérios de aceite:**
+
+- [ ] **Dado** que é meu primeiro acesso e minha conta ainda não foi ativada, **quando** abro o link de confirmação válido, **então** a conta é ativada com meu e-mail institucional e a tela Início é exibida.
+- [ ] **Dado** que já entrei antes com meu e-mail institucional, **quando** entro novamente pelo link, **então** reutilizo a mesma conta, sem criar outra.
+- [ ] **Dado** que estou conectado, **quando** recarrego a página, **então** permaneço conectado com a mesma conta.
+- [ ] **Dado** que estou conectado, **quando** aciono "Sair", **então** a sessão é encerrada e a tela de entrar é exibida.
+- [ ] **Dado** que não entrei, **quando** tento abrir uma tela que pede conta, **então** sou levado à tela de entrar.
+- [ ] **Dado** que a comunicação falha, **quando** tento concluir o acesso, **então** vejo uma mensagem em português e posso tentar novamente.
+- [ ] **Dado** que estou conectado e a comunicação falha, **quando** aciono "Sair", **então** continuo conectado, vejo uma mensagem em português e posso tentar novamente.
+- [ ] **Dado** que pedi o link e fechei a tela sem abrir o e-mail, **quando** volto e tento acessar uma tela que pede conta, **então** o acesso continua bloqueado e sou levado à tela de entrar.
+
+**Regras relacionadas:** RN14
+
 ## 🛡️ 5. Regras de Negócio (Constraints)
 
 | ID | Regra | Stories |
@@ -240,7 +257,7 @@ Contador de viagens voluntárias e estimativa de impacto no campus. Cabeçalho r
 | RN11 | Vaga ≥1, horário futuro, ponto/horário obrigatórios; abandono descarta sem registrar | US01 |
 | RN12 | Sem alterar horário/ponto/rota com confirmado sem revalidar; sem aprovar após partida; sem apagar histórico | US04 |
 | RN13 | Sem avaliar antes do encerramento; desistência tardia registrada para reputação; oferecer exige veículo + papel motorista | US05 |
-| RN14 | Autenticação por e-mail institucional; validação por link de confirmação; sem cadastro manual e sem senha local; só vínculo ativo entra | US12, US13 |
+| RN14 | Autenticação por e-mail institucional; validação por link de confirmação; sem cadastro manual e sem senha local; conta criada no primeiro acesso pelo link e reutilizada nos seguintes; sessão mantida ao recarregar e encerrada ao sair; só vínculo ativo entra | US12, US13, US16 |
 | RN15 | O sistema memoriza última rota do motorista por turno (matutino/noturno) e oferece "Repetir oferta habitual" com 1 clique + pré-preenchimento automático no formulário; motorista sem veículo homologado é bloqueado antes do Passo 1 com redirecionamento para cadastro | US14 |
 
 ---
@@ -284,6 +301,7 @@ Detalhe de implementação (Service Workers, tempos, canais) fica para o `archit
 | 2026-11-29 | 1.4.2 | US02 implementada (Issue #4): status `Live` e critérios de aceite marcados. |
 | 2026-11-29 | 1.5.0 | Nova US15 (#39): endereço do ponto de encontro nos detalhes da oferta, consultado no ViaCEP pelo CEP do ponto (ID20). |
 | 2026-11-29 | 1.5.1 | US15 implementada (Issue #39): status `Live` e critérios de aceite marcados; RN01 e RN02 passam a citar a US15. |
+| 2026-11-30 | 1.6.0 | Nova US16 (entrar e criar conta): primeiro acesso pelo link cria a conta; acessos seguintes reutilizam; sessão sobrevive ao recarregamento; "Sair" encerra; telas que pedem conta levam à tela de entrar; erros em português; abandono antes do link não libera acesso. RN14 passa a citar a US16. |
 
 ---
 
