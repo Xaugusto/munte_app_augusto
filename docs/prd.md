@@ -223,7 +223,7 @@ Contador de viagens voluntárias e estimativa de impacto no campus. Cabeçalho r
 
 **Regras relacionadas:** RN01, RN02
 
-### US16 — entrar e criar conta · `Must Have` · `M` · Status: `Draft`
+### US16 — entrar e criar conta · `Must Have` · `M` · Status: `Ready`
 
 **Como** aluno de graduação da UTFPR, **eu quero** entrar e criar conta com meu e-mail institucional, **para que** meu vínculo seja verificado por link de confirmação e eu use o aplicativo com a mesma conta, sem cadastro manual nem senha.
 
