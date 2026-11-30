@@ -1,17 +1,20 @@
 import { TestBed } from '@angular/core/testing';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { firstValueFrom } from 'rxjs';
 import {
   AuthService,
   EmailNaoPermitidoError,
+  FalhaAoConcluirAcessoError,
   FalhaDeRedeError,
-  ResultadoDaConfirmacao,
+  LinkInvalidoError,
 } from './auth.service';
 import { SUPABASE_CLIENT } from './supabase-client';
 
 const EMAIL = 'fulano@alunos.utfpr.edu.br';
 const REDIRECT = `${window.location.origin}/auth/callback`;
-const TOKEN = '11111111-2222-3333-4444-555555555555';
+const TOKEN_DA_SESSAO = 'token-da-sessao';
+
+type CallbackDeAuth = (evento: string, sessao: Session | null) => void;
 
 interface ClienteFalso {
   signInWithOtp: ReturnType<typeof vi.fn>;
@@ -25,6 +28,13 @@ interface Contexto {
   cliente: ClienteFalso;
 }
 
+function sessaoDoSupabase(email = EMAIL): Session {
+  return {
+    access_token: TOKEN_DA_SESSAO,
+    user: { email },
+  } as unknown as Session;
+}
+
 function configurar(): Contexto {
   const cliente: ClienteFalso = {
     signInWithOtp: vi.fn(),
@@ -33,6 +43,10 @@ function configurar(): Contexto {
     signOut: vi.fn(),
   };
   cliente.signInWithOtp.mockResolvedValue({ data: { user: null }, error: null });
+  cliente.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  cliente.onAuthStateChange.mockReturnValue({
+    data: { subscription: { unsubscribe: vi.fn() } },
+  });
 
   TestBed.configureTestingModule({
     providers: [
@@ -50,10 +64,6 @@ async function solicitar(service: AuthService, email: string): Promise<void> {
   await firstValueFrom(service.solicitarLink(email));
 }
 
-async function confirmar(service: AuthService, token: string): Promise<ResultadoDaConfirmacao> {
-  return firstValueFrom(service.confirmarLink(token));
-}
-
 async function mensagemDoErro(promise: Promise<unknown>): Promise<string> {
   const erro = await promise.catch((valor: unknown) => valor);
   expect(erro).toBeInstanceOf(Error);
@@ -62,16 +72,13 @@ async function mensagemDoErro(promise: Promise<unknown>): Promise<string> {
 
 describe('AuthService.solicitarLink com o client do Supabase', () => {
   let contexto: Contexto;
-  let uuid: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     localStorage.clear();
     contexto = configurar();
-    uuid = vi.spyOn(crypto, 'randomUUID').mockReturnValue(TOKEN);
   });
 
   afterEach(() => {
-    uuid.mockRestore();
     localStorage.clear();
   });
 
@@ -160,45 +167,131 @@ describe('AuthService.solicitarLink com o client do Supabase', () => {
   });
 });
 
-describe('AuthService.confirmarLink como shim da Tarefa 4', () => {
+describe('AuthService.restaurarSessao com o client do Supabase', () => {
   let contexto: Contexto;
-  let uuid: ReturnType<typeof vi.spyOn>;
-  let gravar: ReturnType<typeof vi.spyOn> | undefined;
 
   beforeEach(() => {
     localStorage.clear();
-    gravar = undefined;
     contexto = configurar();
-    uuid = vi.spyOn(crypto, 'randomUUID').mockReturnValue(TOKEN);
   });
 
   afterEach(() => {
-    gravar?.mockRestore();
-    uuid.mockRestore();
     localStorage.clear();
   });
 
-  it('CA9: o token gerado não é o e-mail, vale uma vez e não grava sessão nem magicLinks', async () => {
-    gravar = vi.spyOn(Storage.prototype, 'setItem');
-    await solicitar(contexto.service, EMAIL);
+  it('CA3: usa getSession e onAuthStateChange e publica sessao, autenticado e accessToken', async () => {
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: sessaoDoSupabase() },
+      error: null,
+    });
 
-    expect(TOKEN).not.toBe(EMAIL);
-    expect(await confirmar(contexto.service, TOKEN)).toBe('valido');
-    expect(await confirmar(contexto.service, TOKEN)).toBe('invalido');
-    expect(await confirmar(contexto.service, EMAIL)).toBe('invalido');
-    expect(gravar).not.toHaveBeenCalledWith('munte.sessao', expect.any(String));
-    expect(localStorage.getItem('munte.sessao')).toBeNull();
-    expect(contexto.cliente.signInWithOtp).toHaveBeenCalledTimes(1);
+    await contexto.service.restaurarSessao();
+
+    expect(contexto.cliente.getSession).toHaveBeenCalledOnce();
+    expect(contexto.cliente.onAuthStateChange).toHaveBeenCalledOnce();
+    expect(contexto.service.sessao()).toEqual({ email: EMAIL });
+    expect(contexto.service.autenticado()).toBe(true);
+    expect(contexto.service.accessToken()).toBe(TOKEN_DA_SESSAO);
   });
 
-  it('CA9: com token inválido o acesso fica bloqueado e um novo link pode ser pedido', async () => {
-    expect(await confirmar(contexto.service, 'token-adulterado')).toBe('invalido');
-    expect(localStorage.getItem('munte.sessao')).toBeNull();
+  it('CA3: onAuthStateChange atualiza sessao, autenticado e accessToken', async () => {
+    let aoMudarSessao: CallbackDeAuth | undefined;
+    contexto.cliente.onAuthStateChange.mockImplementation((callback: CallbackDeAuth) => {
+      aoMudarSessao = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: null },
+      error: null,
+    });
 
-    await solicitar(contexto.service, EMAIL);
+    await contexto.service.restaurarSessao();
+    expect(contexto.service.autenticado()).toBe(false);
 
-    expect(await confirmar(contexto.service, TOKEN)).toBe('valido');
-    expect(contexto.cliente.signInWithOtp).toHaveBeenCalledTimes(1);
+    aoMudarSessao?.('SIGNED_IN', sessaoDoSupabase());
+    expect(contexto.service.sessao()).toEqual({ email: EMAIL });
+    expect(contexto.service.autenticado()).toBe(true);
+    expect(contexto.service.accessToken()).toBe(TOKEN_DA_SESSAO);
+
+    aoMudarSessao?.('SIGNED_OUT', null);
+    expect(contexto.service.sessao()).toBeNull();
+    expect(contexto.service.autenticado()).toBe(false);
+    expect(contexto.service.accessToken()).toBeNull();
+  });
+
+  it('CA3: sem sessão no getSession mantém os signals vazios', async () => {
+    await contexto.service.restaurarSessao();
+
+    expect(contexto.service.sessao()).toBeNull();
+    expect(contexto.service.autenticado()).toBe(false);
+    expect(contexto.service.accessToken()).toBeNull();
+  });
+});
+
+describe('AuthService.confirmarAcesso com o client do Supabase', () => {
+  let contexto: Contexto;
+
+  beforeEach(() => {
+    localStorage.clear();
+    contexto = configurar();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('CA1/CA2: com sessão estabelecida no retorno do link, publica a conta e conclui', async () => {
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: sessaoDoSupabase() },
+      error: null,
+    });
+
+    await firstValueFrom(contexto.service.confirmarAcesso());
+
+    expect(contexto.service.sessao()).toEqual({ email: EMAIL });
+    expect(contexto.service.autenticado()).toBe(true);
+    expect(contexto.service.accessToken()).toBe(TOKEN_DA_SESSAO);
+  });
+
+  it('CA6: falha de comunicação ao restaurar vira a mensagem de conclusão', async () => {
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: null },
+      error: { message: 'Failed to fetch' },
+    });
+
+    const erro = await firstValueFrom(contexto.service.confirmarAcesso()).catch(
+      (valor: unknown) => valor,
+    );
+
+    expect(erro).toBeInstanceOf(FalhaAoConcluirAcessoError);
+    expect((erro as Error).message).toBe(
+      'Não foi possível concluir seu acesso. Verifique sua conexão e tente novamente.',
+    );
+    expect(contexto.service.autenticado()).toBe(false);
+  });
+
+  it('CA9: sem sessão e sem erro, o link é inválido e o acesso fica bloqueado', async () => {
+    const erro = await firstValueFrom(contexto.service.confirmarAcesso()).catch(
+      (valor: unknown) => valor,
+    );
+
+    expect(erro).toBeInstanceOf(LinkInvalidoError);
+    expect((erro as Error).message).toBe('e-mail não permitido ou link inválido');
+    expect(contexto.service.autenticado()).toBe(false);
+  });
+
+  it('CA9: sessão de e-mail fora do domínio permitido também é bloqueada', async () => {
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: sessaoDoSupabase('fulano@gmail.com') },
+      error: null,
+    });
+
+    const erro = await firstValueFrom(contexto.service.confirmarAcesso()).catch(
+      (valor: unknown) => valor,
+    );
+
+    expect(erro).toBeInstanceOf(LinkInvalidoError);
+    expect(contexto.service.autenticado()).toBe(false);
   });
 });
 

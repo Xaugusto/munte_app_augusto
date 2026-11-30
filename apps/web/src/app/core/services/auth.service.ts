@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, from, map, of, throwError } from 'rxjs';
+import type { Session } from '@supabase/supabase-js';
+import { Observable, from, map, throwError } from 'rxjs';
 import { SUPABASE_CLIENT } from './supabase-client';
 
 const DOMINIO_PERMITIDO = '@alunos.utfpr.edu.br';
@@ -8,8 +9,6 @@ const CHAVE_DA_SESSAO = 'munte.sessao';
 export interface Sessao {
   email: string;
 }
-
-export type ResultadoDaConfirmacao = 'valido' | 'invalido' | 'expirado';
 
 export class EmailNaoPermitidoError extends Error {
   constructor() {
@@ -32,15 +31,31 @@ export class MuitosPedidosError extends Error {
   }
 }
 
+export class LinkInvalidoError extends Error {
+  constructor() {
+    super('e-mail não permitido ou link inválido');
+    this.name = 'LinkInvalidoError';
+  }
+}
+
+export class FalhaAoConcluirAcessoError extends Error {
+  constructor() {
+    super('Não foi possível concluir seu acesso. Verifique sua conexão e tente novamente.');
+    this.name = 'FalhaAoConcluirAcessoError';
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly supabase = inject(SUPABASE_CLIENT, { optional: true });
-  private tokenEfemo: string | null = null;
+  private readonly sessaoAtual = signal<Sessao | null>(null);
+  private readonly tokenAtual = signal<string | null>(null);
+  private escutaDeSessaoRegistrada = false;
+  private falhaDeComunicacao = false;
 
-  // TODO #25: a sessão fica no localStorage; na Entrega 3 passa a vir do Supabase Auth.
-  private readonly sessaoAtual = signal<Sessao | null>(this.lerSessao());
   readonly sessao = this.sessaoAtual.asReadonly();
   readonly autenticado = computed(() => this.sessao() !== null);
+  readonly accessToken = this.tokenAtual.asReadonly();
 
   solicitarLink(email: string): Observable<void> {
     const emailNormalizado = email.trim().toLowerCase();
@@ -53,14 +68,11 @@ export class AuthService {
       return throwError(() => new FalhaDeRedeError());
     }
 
-    const token = crypto.randomUUID();
-    const urlDeRetorno = '/auth/callback';
-    this.tokenEfemo = token;
     // TODO #48: o envio para e-mails institucionais depende de SMTP próprio no painel.
     const envio: Promise<{ error: unknown }> = this.supabase.auth
       .signInWithOtp({
         email: emailNormalizado,
-        options: { emailRedirectTo: `${window.location.origin}${urlDeRetorno}` },
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
       })
       .then(
         (resposta) => ({ error: resposta.error }),
@@ -76,12 +88,73 @@ export class AuthService {
     );
   }
 
-  confirmarLink(token: string): Observable<ResultadoDaConfirmacao> {
-    const valido = token.length > 0 && token === this.tokenEfemo;
-    this.tokenEfemo = null;
-    return of<ResultadoDaConfirmacao>(valido ? 'valido' : 'invalido');
+  async restaurarSessao(): Promise<void> {
+    this.registrarEscutaDeSessao();
+
+    if (!this.supabase) {
+      this.falhaDeComunicacao = true;
+      this.publicarSessao(null);
+      return;
+    }
+
+    try {
+      const { data, error } = await this.supabase.auth.getSession();
+      this.falhaDeComunicacao = error !== null;
+      this.publicarSessao(error ? null : data.session);
+    } catch {
+      this.falhaDeComunicacao = true;
+      this.publicarSessao(null);
+    }
   }
 
+  confirmarAcesso(): Observable<void> {
+    return from(this.restaurarSessao()).pipe(
+      map(() => {
+        if (this.linkRecusadoPelaUrl()) {
+          throw new LinkInvalidoError();
+        }
+        if (this.sessao()) {
+          return;
+        }
+        if (this.falhaDeComunicacao) {
+          throw new FalhaAoConcluirAcessoError();
+        }
+        throw new LinkInvalidoError();
+      }),
+    );
+  }
+
+  private registrarEscutaDeSessao(): void {
+    if (this.escutaDeSessaoRegistrada || !this.supabase) {
+      return;
+    }
+    this.escutaDeSessaoRegistrada = true;
+    this.supabase.auth.onAuthStateChange((_evento, sessao) => {
+      this.falhaDeComunicacao = false;
+      this.publicarSessao(sessao);
+    });
+  }
+
+  private publicarSessao(sessao: Session | null): void {
+    const email = sessao?.user.email?.trim().toLowerCase() ?? '';
+    if (!email || !this.dominioPermitido(email)) {
+      this.sessaoAtual.set(null);
+      this.tokenAtual.set(null);
+      return;
+    }
+    this.sessaoAtual.set({ email });
+    this.tokenAtual.set(sessao?.access_token ?? null);
+  }
+
+  private linkRecusadoPelaUrl(): boolean {
+    const parametrosDaUrl = new URLSearchParams(window.location.search);
+    const parametrosDoHash = new URLSearchParams(window.location.hash.slice(1));
+    return ['error', 'error_code'].some(
+      (chave) => parametrosDaUrl.has(chave) || parametrosDoHash.has(chave),
+    );
+  }
+
+  // TODO #25: helper legado de munte.sessao; sai junto com o login simulado na Tarefa 8.
   private lerSessao(): Sessao | null {
     const gravada = localStorage.getItem(CHAVE_DA_SESSAO);
     return gravada ? (JSON.parse(gravada) as Sessao) : null;

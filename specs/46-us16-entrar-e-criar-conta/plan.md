@@ -38,7 +38,7 @@
   - Arquivos previstos: `features/auth/login/login.ts`, `login.html`, `login.spec.ts`, `core/services/auth.service.ts` + spec
   - Fecha verde: `npm run test:ci` e `npm run build` em `apps/web`
 
-- [ ] **Tarefa 4 — concluir o acesso no callback e manter a sessão**
+- [x] **Tarefa 4 — concluir o acesso no callback e manter a sessão**
   - Cobre: CA1, CA2, CA3, CA6, CA9
   - Teste primeiro: `auth.service.spec.ts` prova que `restaurarSessao()` usa `getSession()` e `onAuthStateChange()` do cliente falso e atualiza `sessao`, `autenticado` e `accessToken`; `auth-callback.spec.ts` prova que a conclusão sem parâmetro `token` navega para `/inicio` com o e-mail real, que a falha de comunicação mostra "Não foi possível concluir seu acesso. Verifique sua conexão e tente novamente." com "Tentar novamente" e que link inválido ou expirado mostra "e-mail não permitido ou link inválido" com a opção "Solicitar novo link" para `/entrar`; `inicio.spec.ts` prova o e-mail da sessão. Verificação manual (fora da suíte): repetir o acesso com o mesmo e-mail e conferir em Supabase > Authentication > Users que existe um único usuário (CA2). Falha antes porque o callback usa o token do json-server.
   - Arquivos previstos: `core/services/auth.service.ts` + spec (com a saída de `confirmarLink`), `features/auth/auth-callback/auth-callback.{ts,html,spec.ts}`, `features/inicio/inicio.{ts,html,spec.ts}`, `app.routes.ts`
