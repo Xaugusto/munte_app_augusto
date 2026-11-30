@@ -23,6 +23,7 @@ Data Layer Rule	Componente não fala com servidor — todo acesso à API passa p
 2. Fonte de Dados — Por Fase
 Fase	Tecnologia	Localização	Observação
 MVP (Entrega 2)	json-server	apps/api/db.json	API fake local na porta 3001
+Todas as fases	ViaCEP (API pública)	https://viacep.com.br/ws/<cep>/json/	Só leitura: endereço do ponto de encontro pelo CEP (US15, ID20), pelo EnderecoService
 Entrega 3	Supabase (BaaS)	Cloud (projeto Supabase da equipe)	Auth JWT + Postgres real + Realtime
 
 
@@ -64,10 +65,10 @@ Monorepo (raiz)
 Organização interna — apps/web/src/app/
 apps/web/src/app/
 ├── core/                              # ProvidedIn: 'root' — singleton app-wide
-│   ├── services/                      # Data Services (RideService, AuthService, NotificationService)
+│   ├── services/                      # Data Services (RideService, AuthService, NotificationService, EnderecoService → ViaCEP)
 │   ├── guards/                        # Functional Route Guards (authGuard, confirmarDescarteGuard)
 │   ├── interceptors/                  # Functional HTTP Interceptors (authInterceptor, errorInterceptor)
-│   ├── config/                        # Constantes de configuração (API_URL, PONTO_NA_FACULDADE)
+│   ├── config/                        # Constantes de configuração (API_URL, VIACEP_URL, PONTO_NA_FACULDADE)
 │   └── models/                        # Interfaces/Types compartilhados (User, RideOffer, RideRequest, Notification, etc.)
 ├── shared/                            # Componentes burros (dumb), Pipes, Diretivas
 │   ├── components/                    # Button, Card, Input, Modal, Toast, Spinner, Badge...
@@ -91,7 +92,8 @@ Motorista	Driver (extends User)	userId, vehicleId, rating?, totalRides?
 Carona (passageiro)	Passenger (extends User)	userId, preferredNeighborhood?
 Veículo	Vehicle	id, driverId, plate, model, color, seats, isActive
 Ida / Volta	RideDirection	enum: 'outbound' | 'return'
-Ponto de referência	PickupPoint	id, neighborhoodId, label, lat?, lng?, order
+Ponto de referência	PickupPoint	id, neighborhoodId, label, cep? (8 dígitos, sem hífen; endereço consultado no ViaCEP), lat?, lng?, order
+Endereço do ponto	Endereco	logradouro, bairro, localidade, uf (vindo do ViaCEP; não é persistido)
 Bairro	Neighborhood	id, name (23 fixos), pickupPoints: PickupPoint[] (3 cada)
 Oferta de carona	RideOffer	id, driverId, vehicleId (entra com a US14; a US01 grava sem ele), direction, neighborhoodId, pickupPointId, departureTime, totalSeats, availableSeats, status: 'draft' | 'available' | 'full' | 'cancelled' | 'completed', notes ('' quando vazio), createdAt
 Solicitação	RideRequest	id, rideOfferId, passengerId, direction, status: 'pending' | 'accepted' | 'rejected' | 'cancelled_by_passenger' | 'cancelled_by_driver', requestedAt, respondedAt?
@@ -157,6 +159,7 @@ erDiagram
         string id PK
         string neighborhoodId FK
         string label
+        string cep "opcional (US15)"
         float lat
         float lng
         int order
@@ -198,7 +201,7 @@ ID16	Roteamento funcional provideRouter() + withComponentInputBinding() — rota
 ID17	Consumo de parâmetros via input() — no componente: rideId = input.required<string>(); — o router popula automaticamente via withComponentInputBinding().
 ID18	Rotas aninhadas (child routes) — layout shell com <router-outlet> pai + features lazy: path: 'driver', loadChildren: () => import('./features/driver/driver.routes').then(m => m.DRIVER_ROUTES).
 ID19	Functional Guards + Resolvers — authGuard: CanActivateFn = () => inject(AuthService).autenticado() ? true : inject(Router).createUrlTree(['/entrar']); — ligado na rota com canActivate: [authGuard]. Guard de saída: confirmarDescarteGuard: CanDeactivateFn<PodeSair> = (tela) => tela.podeSair() || window.confirm(...) — ligado com canDeactivate: [confirmarDescarteGuard]; PodeSair mora em core/guards/ para o guard não importar features/. Resolver: rideResolver = () => inject(RideService).getById(inject(ActivatedRoute).snapshot.params['id']);.
-ID20	Requisições GET assíncronas — Services usam HttpClient + toSignal() / toObservable(): getOffers = () => this.http.get<RideOffer[]>('/rides').pipe(toSignal());
+ID20	Requisições GET assíncronas a uma API pública — EnderecoService.buscarPorCep(cep) faz this.http.get(`${VIACEP_URL}/${cep}/json/`) no ViaCEP e devolve Observable<Endereco | null> ({ "erro": "true" } vira null); a tela de detalhes da oferta o consome com toSignal(toObservable(oferta).pipe(switchMap(...))), com startWith (carregando) e catchError (indisponível) dentro do switchMap.
 ID21	Auth JWT com BaaS (Supabase) — AuthService encapsula supabase.auth: signInWithOtp({ email }) com link de confirmação, getSession(), onAuthStateChange(). Somente e-mails institucionais @alunos.utfpr.edu.br (PRD 1.3.0). Token no interceptor.
 ID22	CRUD completo no BaaS — Services expõem create(), update(), delete(), getById(), list() mapeando para Supabase from('table').select/insert/update/delete.
 ID23	Functional Interceptors — authInterceptor = (req, next) => { const token = inject(AuthService).accessToken(); return next(req.clone({ setHeaders: { Authorization: Bearer ${token}` } })); }`; errorInterceptor centraliza toast + log + retry policy.
@@ -211,7 +214,7 @@ ID29–ID33	IA-Assisted SDD — Issues no GitHub Projects (Kanban). PRD → Arch
 
 8. Contrato dos Dados
 Fase	Onde Mora	Formato
-MVP (Entrega 2)	apps/api/db.json	JSON estruturado espelhando o ER acima (arrays por entidade: users, vehicles, rideOffers, rideRequests, neighborhoods, pickupPoints, notifications, magicLinks). A sessão do aluno fica no localStorage (chave munte.sessao, { email }) até a Entrega 3 (#25). rideOffers nasce vazia (o json-server só cria a rota para chaves existentes); neighborhoods e pickupPoints têm dados de exemplo até a #35
+MVP (Entrega 2)	apps/api/db.json	JSON estruturado espelhando o ER acima (arrays por entidade: users, vehicles, rideOffers, rideRequests, neighborhoods, pickupPoints, notifications, magicLinks). A sessão do aluno fica no localStorage (chave munte.sessao, { email }) até a Entrega 3 (#25). rideOffers nasce vazia (o json-server só cria a rota para chaves existentes); neighborhoods e pickupPoints têm dados de exemplo até a #35 (os pickupPoints com CEPs reais de Curitiba, conferidos no ViaCEP)
 Entrega 3	Supabase (Postgres)	Tabelas relacionais com FKs, RLS (Row Level Security) por user_id, triggers para availableSeats decrement, Realtime subscriptions em ride_requests e notifications
 
 
@@ -230,6 +233,7 @@ Data	Versão	O que mudou
 2026-11-20	1.1.1	Remoção do campo role de User (glossário e diagrama ER), pois o PRD 1.3.0 restringe o app a alunos de graduação
 2026-11-22	1.2.0	US12 (#8): coleção magicLinks (glossário, ER e Seção 8), pasta features/inicio/ (Seção 4); ID21 passa a @alunos.utfpr.edu.br; ID19 corrigido para canActivate (withGuards não existe na API do Angular)
 2026-11-25	1.3.0	US01 (#3): RideOffer sem vehicleId até a US14 e notes '' quando vazio (glossário); pasta core/config/ e confirmarDescarteGuard (Seção 4, ID19); ID24 alinhado ao botão [disabled]="form.invalid || enviando()"; rideOffers vazia e bairros de exemplo (#35) na Seção 8
+2026-11-29	1.5.0	US15 (#39): PickupPoint.cep? e Endereco (glossário e ER); EnderecoService e VIACEP_URL (Seção 4); ViaCEP como API pública (Seção 2); ID20 alinhado ao EnderecoService; CEPs de exemplo nos pickupPoints (Seção 8)
 
 
 Próximo passo: /utf-setup — o aluno lê fora do chat; o commit é dele.
