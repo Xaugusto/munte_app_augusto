@@ -99,7 +99,7 @@
   - Teste primeiro: `ride-search.spec.ts` prova que, com a busca pendente (um `Subject` que ainda não emitiu), aparece "Carregando caronas…" e não aparece "Nenhuma carona encontrada"; e que, quando a resposta chega, o aviso some. Falha antes porque a espera não tem estado próprio.
   - Arquivos previstos: `features/passenger/ride-search/ride-search.{ts,html,spec.ts}`
 
-- [ ] **Tarefa 10 — mostrar "Carregando caronas…" também enquanto os bairros não chegam**
+- [x] **Tarefa 10 — mostrar "Carregando caronas…" também enquanto os bairros não chegam**
   - Cobre: CA9 (a espera pela lista de bairros), junto com CA7. Nasce da pendência 1 da auditoria final (`reviews/auditoria-final-r1.md`).
   - Teste primeiro: `ride-search.spec.ts` prova que, com `listar` pendente (um `Subject` que ainda não emitiu), aparece "Carregando caronas…" e não aparece "Escolha um bairro para ver as caronas.", com e sem filtro lembrado. Prova também que, quando a lista chega, o aviso some: sem lembrança, a tela fica como no CA4; com lembrança, o sentido e o bairro lembrados aparecem marcados e a busca é feita. Falha antes porque, enquanto os bairros não chegam, a tela cai no texto do CA4.
   - Arquivos previstos: `features/passenger/ride-search/ride-search.{ts,html,spec.ts}`

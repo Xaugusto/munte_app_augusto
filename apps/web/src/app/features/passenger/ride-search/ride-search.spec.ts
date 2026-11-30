@@ -112,6 +112,9 @@ function telaDaBusca(harness: RouterTestingHarness): HTMLElement {
 const AVISO_DE_FALHA =
   'Não foi possível carregar as caronas. Verifique sua conexão e tente novamente.';
 
+// O aviso do CA9, enquanto a busca espera o servidor (os bairros ou as ofertas).
+const CARREGANDO = 'Carregando caronas…';
+
 // O service converte o "servidor não responde" (status 0) nesta falha (CA8).
 function semResposta() {
   return throwError(() => new FalhaDeRedeError());
@@ -359,6 +362,50 @@ describe('RideSearch (tela da busca)', () => {
       expect(raiz().textContent).toContain('Escolha um bairro para ver as caronas.');
       expect(buscar).not.toHaveBeenCalled();
     });
+
+    describe('CA9: enquanto os bairros não chegam, avisa "Carregando caronas…"', () => {
+      it('sem filtro lembrado, aparece o aviso e não o texto do CA4; quando a lista chega, o aviso some e a tela fica como no CA4', async () => {
+        await abrir();
+
+        expect(raiz().textContent).toContain(CARREGANDO);
+        expect(raiz().textContent).not.toContain('Escolha um bairro para ver as caronas.');
+        expect(sentidoMarcado()).toEqual(['Ida']);
+        expect(bairroMarcado()).toBe('');
+
+        await chegarBairros();
+
+        expect(raiz().textContent).not.toContain(CARREGANDO);
+        expect(raiz().textContent).toContain('Escolha um bairro para ver as caronas.');
+        expect(sentidoMarcado()).toEqual(['Ida']);
+        const bairro = raiz().querySelector<HTMLSelectElement>('select')!;
+        expect(bairro.value).toBe('');
+        expect(bairro.selectedOptions[0]?.textContent?.trim()).toBe('Selecione');
+        expect(raiz().querySelectorAll('app-ride-offer-card')).toHaveLength(0);
+        expect(buscar).not.toHaveBeenCalled();
+      });
+
+      it('com filtro lembrado, aparece o aviso e não o texto do CA4, sem mexer no filtro; quando a lista chega, o aviso some, o filtro lembrado vem marcado e a busca é feita', async () => {
+        await abrir({ direction: 'return', neighborhoodId: '1' });
+
+        expect(raiz().textContent).toContain(CARREGANDO);
+        expect(raiz().textContent).not.toContain('Escolha um bairro para ver as caronas.');
+        // O filtro lembrado só é aplicado quando a lista chega (CA7): até lá, nada muda nele.
+        expect(sentidoMarcado()).toEqual(['Ida']);
+        expect(bairroMarcado()).toBe('');
+        expect(buscar).not.toHaveBeenCalled();
+
+        await chegarBairros();
+
+        expect(raiz().textContent).not.toContain(CARREGANDO);
+        expect(raiz().textContent).not.toContain('Escolha um bairro para ver as caronas.');
+        expect(sentidoMarcado()).toEqual(['Volta']);
+        expect(bairroMarcado()).toBe('1');
+        expect(buscar).toHaveBeenCalledTimes(1);
+        expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '1' });
+        // A busca devolve lista vazia por padrão (configurar).
+        expect(raiz().textContent).toContain('Nenhuma carona encontrada');
+      });
+    });
   });
 
   describe('CA8: o servidor não responde ao carregar os bairros', () => {
@@ -415,6 +462,8 @@ describe('RideSearch (tela da busca)', () => {
       expect(texto(raiz())).toContain(AVISO_DE_FALHA);
       expect(botao('Tentar novamente')?.type).toBe('button');
       expect(texto(raiz())).not.toContain('Escolha um bairro para ver as caronas.');
+      // A falha não é espera: a lista não vai chegar sem o "Tentar novamente" (CA9).
+      expect(texto(raiz())).not.toContain(CARREGANDO);
       const bairro = raiz().querySelector<HTMLSelectElement>('select')!;
       expect(Array.from(bairro.options).map(texto)).toEqual(['Selecione']);
 
@@ -443,6 +492,95 @@ describe('RideSearch (tela da busca)', () => {
       expect(buscar).toHaveBeenCalledTimes(1);
       expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '1' });
       expect(filtroLembrado()).toEqual({ direction: 'return', neighborhoodId: '1' });
+    });
+
+    describe('CA9: "Tentar novamente" também passa pela espera pelos bairros', () => {
+      // A próxima chamada de listar fica pendente até o teste entregar a lista (ou a falha).
+      function bairrosPendentes(): Subject<Neighborhood[]> {
+        const bairros$ = new Subject<Neighborhood[]>();
+        listar.mockReturnValueOnce(bairros$);
+        return bairros$;
+      }
+
+      async function chegarBairros(bairros$: Subject<Neighborhood[]>): Promise<void> {
+        bairros$.next([...BAIRROS]);
+        bairros$.complete();
+        await atualizar();
+      }
+
+      it('sem filtro lembrado, o aviso de falha dá lugar ao "Carregando caronas…"; quando a lista chega, o aviso some e a tela fica como no CA4', async () => {
+        await abrir();
+        const bairros$ = bairrosPendentes();
+
+        await tocar('Tentar novamente');
+
+        expect(listar).toHaveBeenCalledTimes(2);
+        expect(texto(raiz())).toContain(CARREGANDO);
+        expect(texto(raiz())).not.toContain(AVISO_DE_FALHA);
+        expect(botao('Tentar novamente')).toBeUndefined();
+        expect(texto(raiz())).not.toContain('Escolha um bairro para ver as caronas.');
+        expect(sentidoMarcado()).toEqual(['Ida']);
+        expect(raiz().querySelector<HTMLSelectElement>('select')!.value).toBe('');
+
+        await chegarBairros(bairros$);
+
+        expect(texto(raiz())).not.toContain(CARREGANDO);
+        expect(texto(raiz())).not.toContain(AVISO_DE_FALHA);
+        expect(texto(raiz())).toContain('Escolha um bairro para ver as caronas.');
+        expect(sentidoMarcado()).toEqual(['Ida']);
+        const bairro = raiz().querySelector<HTMLSelectElement>('select')!;
+        expect(bairro.value).toBe('');
+        expect(bairro.selectedOptions[0]?.textContent?.trim()).toBe('Selecione');
+        expect(raiz().querySelectorAll('app-ride-offer-card')).toHaveLength(0);
+        expect(buscar).not.toHaveBeenCalled();
+      });
+
+      it('com filtro lembrado, o aviso de falha dá lugar ao "Carregando caronas…" sem mexer no filtro nem na lembrança; quando a lista chega, o filtro lembrado vem marcado e a busca é feita', async () => {
+        await abrir({ direction: 'return', neighborhoodId: '1' });
+        const bairros$ = bairrosPendentes();
+
+        await tocar('Tentar novamente');
+
+        expect(texto(raiz())).toContain(CARREGANDO);
+        expect(texto(raiz())).not.toContain(AVISO_DE_FALHA);
+        expect(texto(raiz())).not.toContain('Escolha um bairro para ver as caronas.');
+        // O filtro lembrado só é aplicado quando a lista chega (CA7): até lá, nada muda nele.
+        expect(sentidoMarcado()).toEqual(['Ida']);
+        expect(raiz().querySelector<HTMLSelectElement>('select')!.value).toBe('');
+        expect(buscar).not.toHaveBeenCalled();
+        expect(filtroLembrado(), 'a lembrança durante a espera').toEqual({
+          direction: 'return',
+          neighborhoodId: '1',
+        });
+
+        await chegarBairros(bairros$);
+
+        expect(texto(raiz())).not.toContain(CARREGANDO);
+        expect(texto(raiz())).not.toContain(AVISO_DE_FALHA);
+        expect(sentidoMarcado()).toEqual(['Volta']);
+        expect(raiz().querySelector<HTMLSelectElement>('select')!.value).toBe('1');
+        expect(buscar).toHaveBeenCalledTimes(1);
+        expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '1' });
+        // A busca devolve lista vazia por padrão (configurar).
+        expect(texto(raiz())).toContain('Nenhuma carona encontrada');
+        expect(filtroLembrado()).toEqual({ direction: 'return', neighborhoodId: '1' });
+      });
+
+      it('se a nova tentativa também falha, volta o aviso de falha com "Tentar novamente", e a lembrança continua', async () => {
+        await abrir({ direction: 'return', neighborhoodId: '1' });
+        const bairros$ = bairrosPendentes();
+        await tocar('Tentar novamente');
+        expect(texto(raiz())).toContain(CARREGANDO);
+
+        bairros$.error(new FalhaDeRedeError());
+        await atualizar();
+
+        expect(texto(raiz())).toContain(AVISO_DE_FALHA);
+        expect(botao('Tentar novamente')?.type).toBe('button');
+        expect(texto(raiz())).not.toContain(CARREGANDO);
+        expect(buscar).not.toHaveBeenCalled();
+        expect(filtroLembrado()).toEqual({ direction: 'return', neighborhoodId: '1' });
+      });
     });
   });
 
@@ -782,8 +920,6 @@ describe('RideSearch (tela da busca)', () => {
     });
 
     describe('CA9: enquanto o servidor não responde, avisa "Carregando caronas…"', () => {
-      const CARREGANDO = 'Carregando caronas…';
-
       // A próxima busca fica pendente até o teste entregar a resposta (responder).
       function buscaPendente(): Subject<RideOffer[]> {
         const resposta$ = new Subject<RideOffer[]>();

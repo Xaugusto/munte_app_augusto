@@ -72,11 +72,14 @@ export class RideSearch {
   // TODO #35: bairros e pontos de exemplo do json-server, e não os 23 bairros reais da RN02.
   // Sem initialValue: undefined quer dizer que a lista ainda não chegou; null, que o servidor não
   // respondeu (CA8); [] é uma lista que chegou vazia. Cada "Tentar novamente" pede a lista de
-  // novo só enquanto ela não chegou.
+  // novo só enquanto ela não chegou, e volta a "não chegou" até a resposta vir: o aviso de falha
+  // dá lugar à espera (CA9).
   private readonly bairrosRecebidos = toSignal(
     toObservable(this.tentativa).pipe(
       filter((): boolean => !this.bairrosChegaram()),
-      switchMap(() => this.neighborhoodService.listar().pipe(avisarFalhaDeRede(null))),
+      switchMap(() =>
+        this.neighborhoodService.listar().pipe(avisarFalhaDeRede(null), startWith(undefined)),
+      ),
     ),
   );
   protected readonly neighborhoods = computed(() => this.bairrosRecebidos() ?? []);
@@ -163,8 +166,15 @@ export class RideSearch {
       }));
   });
 
-  // A busca está esperando a resposta do servidor (CA9): o resultado anterior já não vale.
-  protected readonly carregando = computed(() => this.resultado().estado === 'carregando');
+  // A busca está esperando a resposta do servidor (CA9): a lista de bairros, que ainda não chegou
+  // (undefined; a falha, null, é o aviso do CA8), ou as ofertas do bairro escolhido, e aí o
+  // resultado anterior já não vale. Enquanto os bairros não chegam, o filtro fica como está: o
+  // lembrado só é aplicado quando a lista chega (CA7).
+  protected readonly carregando = computed(
+    () =>
+      this.bairrosRecebidos() === undefined ||
+      (this.neighborhoodId() !== '' && this.resultado().estado === 'carregando'),
+  );
 
   // O bairro não tem nenhuma oferta no sentido escolhido: no lugar dos 3 pontos, só o aviso
   // com os atalhos (CA2).
