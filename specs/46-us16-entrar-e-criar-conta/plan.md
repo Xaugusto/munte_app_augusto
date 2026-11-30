@@ -26,9 +26,11 @@
 
 - [ ] **Tarefa 2 — reescrever o AuthService para envio de link, domínio e erros**
   - Cobre: CA2, CA9, CA10
-  - Teste primeiro: `auth.service.spec.ts`, com cliente falso, prova que `solicitarLink` chama `signInWithOtp` com `emailRedirectTo`, que `gmail.com` e `@utfpr.edu.br` são rejeitados sem chamar o client, que erro 429 produz "Muitos pedidos de link. Aguarde alguns minutos e tente novamente.", que erro sem rede produz "Não foi possível enviar o link. Verifique sua conexão e tente novamente." e que repetir o mesmo e-mail aponta para o mesmo usuário. Mantém `solicitarLink(email): Observable<string>` e `confirmarLink(token)` como shims para não quebrar login/callback. Falha antes porque o service ainda grava `magicLinks` no json-server.
+  - Teste primeiro: `auth.service.spec.ts`, com cliente falso, prova que `solicitarLink` chama `signInWithOtp` com `emailRedirectTo`, que `gmail.com` e `@utfpr.edu.br` são rejeitados sem chamar o client, que erro 429 produz "Muitos pedidos de link. Aguarde alguns minutos e tente novamente.", que erro sem rede produz "Não foi possível enviar o link. Verifique sua conexão e tente novamente." e que repetir o mesmo e-mail aponta para o mesmo usuário. Mantém `solicitarLink(email): Observable<string>` e `confirmarLink(token)` como shims para não quebrar login/callback. Falha antes porque o service ainda grava `magicLinks` no json-server. O teste também prova que o token da query não é o e-mail, que ele é aceito apenas uma vez no callback e que o token de injeção do client continua sem `providedIn: 'root'`.
+  - Injeção do client: `SUPABASE_CLIENT = new InjectionToken<SupabaseClient>('SUPABASE_CLIENT')` fica em `supabase-client.ts` sem `providedIn: 'root'`; `provideSupabaseClient()` no `app.config.ts` é a única fonte de registro, e o `AuthService` usa `inject(SUPABASE_CLIENT)` direto como campo, sem `Injector` ou `runInInjectionContext`.
+  - Shims legados até as Tarefas 3 e 4: `solicitarLink` gera um token aleatório efêmero em memória no `AuthService`, anexa esse valor como `?token=` na URL de retorno e nunca usa o e-mail como token; `confirmarLink` valida o token contra esse valor e consome o token uma única vez, invalidando-o após o uso. Nenhum desses shims grava em `/magicLinks` nem cria sessão paralela fora do supabase-js.
   - Arquivos previstos: `core/services/auth.service.ts` + spec, `core/services/supabase-client.ts`, comentários `// TODO #48` no envio e `// TODO #49` na validação de domínio
-  - Fecha verde: `npm run test:ci` e `npm run build` em `apps/web`
+  - Fecha verde: `npm run test:ci`, `npm run build` e `npm run lint` em `apps/web`
 
 - [ ] **Tarefa 3 — trocar a tela Entrar pelo link real**
   - Cobre: CA9, CA10
