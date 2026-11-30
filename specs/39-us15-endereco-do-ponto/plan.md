@@ -33,7 +33,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — mostrar o endereço do ponto nos detalhes da oferta**
+- [x] **Tarefa 1 — mostrar o endereço do ponto nos detalhes da oferta**
   - Cobre: CA1
   - Teste primeiro:
     - `endereco.service.spec.ts` prova que `buscarPorCep('80010010')` faz `GET https://viacep.com.br/ws/80010010/json/` e devolve logradouro, bairro, localidade e uf.

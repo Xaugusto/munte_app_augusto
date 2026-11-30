@@ -4,7 +4,9 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { routes } from '../../../app.routes';
 import { PONTO_NA_FACULDADE } from '../../../core/config/api.config';
+import { Endereco } from '../../../core/models/endereco';
 import { RideOfferDetalhada } from '../../../core/models/ride-offer';
+import { EnderecoService } from '../../../core/services/endereco.service';
 import { RideOfferService } from '../../../core/services/ride-offer.service';
 
 // Horário montado em hora local para o texto formatado não depender do fuso da máquina.
@@ -29,7 +31,15 @@ function oferta(mudancas: Partial<RideOfferDetalhada> = {}): RideOfferDetalhada 
   };
 }
 
+const ENDERECO: Endereco = {
+  logradouro: 'Rua Marechal Deodoro',
+  bairro: 'Centro',
+  localidade: 'Curitiba',
+  uf: 'PR',
+};
+
 let buscarPorId: ReturnType<typeof vi.fn>;
+let buscarPorCep: ReturnType<typeof vi.fn>;
 
 async function abrir(url: string): Promise<HTMLElement> {
   const harness = await RouterTestingHarness.create();
@@ -50,12 +60,42 @@ function valorDe(raiz: HTMLElement, rotulo: string): string | undefined {
 describe('RideOfferDetail (tela da oferta)', () => {
   beforeEach(() => {
     buscarPorId = vi.fn(() => of(oferta()));
+    buscarPorCep = vi.fn(() => of(ENDERECO));
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
         { provide: RideOfferService, useValue: { buscarPorId } },
+        { provide: EnderecoService, useValue: { buscarPorCep } },
       ],
     });
+  });
+
+  it('US15 CA1: ponto com CEP mostra a linha "Endereço", consultada pelo CEP, logo abaixo de "Ponto"', async () => {
+    buscarPorId.mockReturnValue(
+      of(
+        oferta({
+          pickupPoint: {
+            id: '2',
+            neighborhoodId: '1',
+            label: 'Igreja matriz',
+            order: 2,
+            cep: '80010010',
+          },
+        }),
+      ),
+    );
+
+    const raiz = await abrir('/ofertas/7');
+
+    expect(buscarPorCep).toHaveBeenCalledWith('80010010');
+    expect(valorDe(raiz, 'Endereço')).toBe('Rua Marechal Deodoro — Centro, Curitiba/PR');
+    const linhaDoPonto = Array.from(raiz.querySelectorAll('dt')).find(
+      (dt) => dt.textContent?.trim() === 'Ponto',
+    )?.parentElement;
+    expect(
+      linhaDoPonto?.nextElementSibling?.querySelector('dt')?.textContent?.trim(),
+      'linha logo abaixo de "Ponto"',
+    ).toBe('Endereço');
   });
 
   it('CA2: /ofertas/<id> busca a oferta do endereço e mostra sentido, bairro, ponto, horário, vagas e observações', async () => {
