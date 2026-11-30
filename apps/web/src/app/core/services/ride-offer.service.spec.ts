@@ -139,6 +139,27 @@ describe('RideOfferService.buscar', () => {
 
     expect(await resultado).toEqual([umMinutoDepois, amanha]);
   });
+
+  it('CA8: sem resposta do servidor (status 0) no GET /rideOffers vira FalhaDeRedeError', async () => {
+    const resultado = firstValueFrom(service.buscar({ direction: 'return', neighborhoodId: '2' }));
+
+    http.expectOne((r) => r.url === `${API_URL}/rideOffers`).error(new ProgressEvent('error'));
+
+    await expect(resultado).rejects.toBeInstanceOf(FalhaDeRedeError);
+  });
+
+  it('CA8: resposta de erro do servidor (500) não vira FalhaDeRedeError e propaga como está', async () => {
+    const resultado = firstValueFrom(service.buscar({ direction: 'return', neighborhoodId: '2' }));
+
+    http
+      .expectOne((r) => r.url === `${API_URL}/rideOffers`)
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+
+    const erro: unknown = await resultado.catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(HttpErrorResponse);
+    expect(erro).not.toBeInstanceOf(FalhaDeRedeError);
+    expect((erro as HttpErrorResponse).status).toBe(500);
+  });
 });
 
 describe('RideOfferService.criar', () => {

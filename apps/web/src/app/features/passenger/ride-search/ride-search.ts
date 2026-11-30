@@ -1,20 +1,48 @@
-import { Component, computed, effect, inject, linkedSignal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  untracked,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { Observable, map, of, switchMap } from 'rxjs';
+import {
+  Observable,
+  OperatorFunction,
+  catchError,
+  filter,
+  map,
+  of,
+  switchMap,
+  throwError,
+} from 'rxjs';
 import { PickupPoint } from '../../../core/models/neighborhood';
 import { FiltroBusca, RideDirection, RideOffer } from '../../../core/models/ride-offer';
+import { FalhaDeRedeError } from '../../../core/services/auth.service';
 import { FiltroBuscaService } from '../../../core/services/filtro-busca.service';
 import { NeighborhoodService } from '../../../core/services/neighborhood.service';
 import { RideOfferService } from '../../../core/services/ride-offer.service';
 import { RideOfferCard } from '../ride-offer-card/ride-offer-card';
 import { RideSearchFilter } from '../ride-search-filter/ride-search-filter';
 
-// O que a busca tem para mostrar: nada ainda (sem bairro) ou as ofertas do filtro.
-type ResultadoBusca = { estado: 'sem-bairro' } | { estado: 'ok'; ofertas: RideOffer[] };
+// O que a busca tem para mostrar: nada ainda (sem bairro), as ofertas do filtro ou o aviso de que
+// o servidor não respondeu (CA8).
+type ResultadoBusca =
+  { estado: 'sem-bairro' } | { estado: 'ok'; ofertas: RideOffer[] } | { estado: 'erro' };
 
 // O estado inicial do CA4: "Ida" marcado e nenhum bairro escolhido.
 const FILTRO_INICIAL: FiltroBusca = { direction: 'outbound', neighborhoodId: '' };
+
+// Sem resposta do servidor, a carga vira o valor que avisa a falha (CA8), e o fluxo continua vivo.
+// Outro erro segue como está: o CA8 trata só a falha que o navegador reporta.
+function avisarFalhaDeRede<T, A>(aviso: A): OperatorFunction<T, T | A> {
+  return catchError((erro: unknown) =>
+    erro instanceof FalhaDeRedeError ? of(aviso) : throwError(() => erro),
+  );
+}
 
 // Um ponto do bairro com as ofertas que saem dele.
 interface GrupoDoPonto {
@@ -28,21 +56,33 @@ interface GrupoDoPonto {
   templateUrl: './ride-search.html',
 })
 export class RideSearch {
+  private readonly neighborhoodService = inject(NeighborhoodService);
   private readonly rideOfferService = inject(RideOfferService);
   private readonly filtroBuscaService = inject(FiltroBuscaService);
   private readonly router = inject(Router);
 
+  // Sobe a cada "Tentar novamente" (CA8) e refaz o que falhou. Não faz parte do filtro: não vai
+  // para a lembrança (CA7) nem para a busca no servidor.
+  private readonly tentativa = signal(0);
+
   // TODO #35: bairros e pontos de exemplo do json-server, e não os 23 bairros reais da RN02.
-  // Sem initialValue: undefined quer dizer que a lista ainda não chegou; [] é uma lista que
-  // chegou vazia.
-  private readonly bairrosRecebidos = toSignal(inject(NeighborhoodService).listar());
+  // Sem initialValue: undefined quer dizer que a lista ainda não chegou; null, que o servidor não
+  // respondeu (CA8); [] é uma lista que chegou vazia. Cada "Tentar novamente" pede a lista de
+  // novo só enquanto ela não chegou.
+  private readonly bairrosRecebidos = toSignal(
+    toObservable(this.tentativa).pipe(
+      filter((): boolean => !this.bairrosChegaram()),
+      switchMap(() => this.neighborhoodService.listar().pipe(avisarFalhaDeRede(null))),
+    ),
+  );
   protected readonly neighborhoods = computed(() => this.bairrosRecebidos() ?? []);
 
   // O último filtro deste navegador (CA7), lido uma vez ao abrir a busca.
   private readonly filtroLembrado = this.filtroBuscaService.ler();
 
   // Muda uma única vez, quando a primeira lista chega: as emissões seguintes não mudam o booleano.
-  private readonly bairrosChegaram = computed(() => this.bairrosRecebidos() !== undefined);
+  // A falha (null) não é chegada: o filtro lembrado espera a lista do "Tentar novamente".
+  private readonly bairrosChegaram = computed(() => Array.isArray(this.bairrosRecebidos()));
 
   // O filtro lembrado conferido contra a primeira lista que chegou: undefined enquanto ela não
   // chegou, null se não há lembrança ou se o bairro dela não existe mais (abre como no CA4). A
@@ -82,11 +122,23 @@ export class RideSearch {
     neighborhoodId: this.neighborhoodId(),
   }));
 
+  // O que dispara a busca: o filtro ou um "Tentar novamente" (CA8), que busca de novo com o
+  // mesmo filtro.
+  private readonly pedido = computed(() => ({
+    filtro: this.filtro(),
+    tentativa: this.tentativa(),
+  }));
+
   // Cada troca de filtro busca de novo, sem botão de confirmar (CA5); o switchMap cancela a
   // busca anterior (ID25). Sem bairro, não há o que buscar.
   protected readonly resultado = toSignal(
-    toObservable(this.filtro).pipe(switchMap((filtro) => this.buscar(filtro))),
+    toObservable(this.pedido).pipe(switchMap(({ filtro }) => this.buscar(filtro))),
     { initialValue: { estado: 'sem-bairro' } as ResultadoBusca },
+  );
+
+  // O servidor não respondeu ao carregar os bairros ou as ofertas (CA8).
+  protected readonly falhou = computed(
+    () => this.bairrosRecebidos() === null || this.resultado().estado === 'erro',
   );
 
   // Os 3 pontos do bairro escolhido, na ordem dos pontos, cada um com as suas ofertas (CA1).
@@ -150,6 +202,12 @@ export class RideSearch {
     this.filtroBuscaService.esquecer();
   }
 
+  // Refaz o que falhou (CA8), sem mexer no filtro: os bairros, se a lista não chegou, e a busca
+  // com o filtro marcado.
+  protected tentarDeNovo(): void {
+    this.tentativa.update((tentativa) => tentativa + 1);
+  }
+
   // O cartão só avisa qual oferta foi tocada (ID14): a busca abre os detalhes dela (CA6).
   protected abrirOferta(id: string): void {
     void this.router.navigate(['/ofertas', id]);
@@ -159,8 +217,10 @@ export class RideSearch {
     if (!filtro.neighborhoodId) {
       return of({ estado: 'sem-bairro' });
     }
-    return this.rideOfferService
-      .buscar(filtro)
-      .pipe(map((ofertas): ResultadoBusca => ({ estado: 'ok', ofertas })));
+    // O tratamento da falha fica aqui dentro, para o switchMap seguir buscando depois dela.
+    return this.rideOfferService.buscar(filtro).pipe(
+      map((ofertas): ResultadoBusca => ({ estado: 'ok', ofertas })),
+      avisarFalhaDeRede<ResultadoBusca, ResultadoBusca>({ estado: 'erro' }),
+    );
   }
 }

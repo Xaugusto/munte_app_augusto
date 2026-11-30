@@ -4,6 +4,7 @@ import { Observable, catchError, map, of, throwError } from 'rxjs';
 import { API_URL } from '../config/api.config';
 import { FiltroBusca, NovaRideOffer, RideOffer, RideOfferDetalhada } from '../models/ride-offer';
 import { AuthService, FalhaDeRedeError } from './auth.service';
+import { converterFalhaDeRede } from './falha-de-rede';
 
 @Injectable({ providedIn: 'root' })
 export class RideOfferService {
@@ -51,7 +52,8 @@ export class RideOfferService {
   }
 
   // As ofertas "Disponível" do sentido e do bairro, em ordem de horário (o json-server 0.17
-  // filtra e ordena). O horário que já passou (ou que é agora) sai aqui, e não na tela.
+  // filtra e ordena). O horário que já passou (ou que é agora) sai aqui, e não na tela. Sem
+  // resposta do servidor, o erro vira FalhaDeRedeError (CA8 da US02).
   buscar(filtro: FiltroBusca): Observable<RideOffer[]> {
     return this.http
       .get<RideOffer[]>(`${API_URL}/rideOffers`, {
@@ -65,6 +67,7 @@ export class RideOfferService {
       })
       .pipe(
         map((ofertas) => ofertas.filter((oferta) => Date.parse(oferta.departureTime) > Date.now())),
+        converterFalhaDeRede(),
       );
   }
 }

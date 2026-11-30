@@ -2,11 +2,11 @@ import { signal } from '@angular/core';
 import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { routes } from '../../../app.routes';
 import { Neighborhood } from '../../../core/models/neighborhood';
 import { FiltroBusca, RideOffer } from '../../../core/models/ride-offer';
-import { AuthService } from '../../../core/services/auth.service';
+import { AuthService, FalhaDeRedeError } from '../../../core/services/auth.service';
 import { FiltroBuscaService } from '../../../core/services/filtro-busca.service';
 import { NeighborhoodService } from '../../../core/services/neighborhood.service';
 import { RideOfferService } from '../../../core/services/ride-offer.service';
@@ -106,6 +106,15 @@ function telaDaBusca(harness: RouterTestingHarness): HTMLElement {
   const tela = harness.routeNativeElement?.querySelector<HTMLElement>('app-ride-search');
   expect(tela, 'tela da busca').toBeTruthy();
   return tela!;
+}
+
+// O aviso do CA8, quando o servidor não responde.
+const AVISO_DE_FALHA =
+  'Não foi possível carregar as caronas. Verifique sua conexão e tente novamente.';
+
+// O service converte o "servidor não responde" (status 0) nesta falha (CA8).
+function semResposta() {
+  return throwError(() => new FalhaDeRedeError());
 }
 
 // O filtro lembrado mora no localStorage (FiltroBuscaService de verdade): cada teste começa sem
@@ -349,6 +358,91 @@ describe('RideSearch (tela da busca)', () => {
       expect(bairroMarcado()).toBe('');
       expect(raiz().textContent).toContain('Escolha um bairro para ver as caronas.');
       expect(buscar).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('CA8: o servidor não responde ao carregar os bairros', () => {
+    let harness: RouterTestingHarness;
+
+    // Abre /caronas com a primeira chamada de listar falhando; as seguintes trazem os bairros.
+    async function abrir(lembrado?: FiltroBusca): Promise<void> {
+      configurar(true);
+      listar.mockReturnValueOnce(semResposta());
+      if (lembrado) {
+        TestBed.inject(FiltroBuscaService).lembrar(lembrado);
+      }
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/caronas');
+      await atualizar();
+    }
+
+    async function atualizar(): Promise<void> {
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    }
+
+    function raiz(): HTMLElement {
+      return telaDaBusca(harness);
+    }
+
+    function texto(elemento: Element | null | undefined): string {
+      return (elemento?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    function sentidoMarcado(): string[] {
+      return Array.from(raiz().querySelectorAll<HTMLInputElement>('input[type="radio"]'))
+        .filter((radio) => radio.checked)
+        .map((radio) => texto(radio.closest('label')));
+    }
+
+    function botao(rotulo: string): HTMLButtonElement | undefined {
+      return Array.from(raiz().querySelectorAll<HTMLButtonElement>('button')).find(
+        (b) => texto(b) === rotulo,
+      );
+    }
+
+    async function tocar(rotulo: string): Promise<void> {
+      const alvo = botao(rotulo);
+      expect(alvo, `botão "${rotulo}"`).toBeTruthy();
+      alvo!.click();
+      await atualizar();
+    }
+
+    it('a busca abre com o aviso e "Tentar novamente", sem quebrar, e o sentido que o carona marca continua marcado', async () => {
+      await abrir();
+
+      expect(texto(raiz())).toContain(AVISO_DE_FALHA);
+      expect(botao('Tentar novamente')?.type).toBe('button');
+      expect(texto(raiz())).not.toContain('Escolha um bairro para ver as caronas.');
+      const bairro = raiz().querySelector<HTMLSelectElement>('select')!;
+      expect(Array.from(bairro.options).map(texto)).toEqual(['Selecione']);
+
+      const volta = Array.from(raiz().querySelectorAll('label')).find((l) => texto(l) === 'Volta');
+      volta!.querySelector<HTMLInputElement>('input[type="radio"]')!.click();
+      await atualizar();
+
+      expect(sentidoMarcado()).toEqual(['Volta']);
+      expect(texto(raiz())).toContain(AVISO_DE_FALHA);
+      expect(buscar).not.toHaveBeenCalled();
+    });
+
+    it('a lembrança do filtro continua; "Tentar novamente" carrega os bairros, o aviso some e o filtro lembrado vem marcado e busca', async () => {
+      await abrir({ direction: 'return', neighborhoodId: '1' });
+
+      expect(filtroLembrado()).toEqual({ direction: 'return', neighborhoodId: '1' });
+      expect(listar).toHaveBeenCalledTimes(1);
+
+      await tocar('Tentar novamente');
+
+      expect(listar).toHaveBeenCalledTimes(2);
+      expect(texto(raiz())).not.toContain(AVISO_DE_FALHA);
+      expect(botao('Tentar novamente')).toBeUndefined();
+      expect(sentidoMarcado()).toEqual(['Volta']);
+      expect(raiz().querySelector<HTMLSelectElement>('select')!.value).toBe('1');
+      expect(buscar).toHaveBeenCalledTimes(1);
+      expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '1' });
+      expect(filtroLembrado()).toEqual({ direction: 'return', neighborhoodId: '1' });
     });
   });
 
@@ -632,6 +726,58 @@ describe('RideSearch (tela da busca)', () => {
         expect(raiz.querySelector<HTMLSelectElement>('select')!.value).toBe('2');
         expect(buscar).toHaveBeenCalledTimes(1);
         expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '2' });
+      });
+    });
+
+    describe('CA8: o servidor não responde ao buscar as ofertas', () => {
+      beforeEach(() => buscar.mockReturnValue(semResposta()));
+
+      it('aparece o aviso com "Tentar novamente", o filtro continua marcado e lembrado, e nenhum resultado aparece', async () => {
+        await escolherBairro('Centro');
+        await escolherSentido('Volta');
+        await carregarResultado();
+
+        expect(texto(raiz)).toContain(AVISO_DE_FALHA);
+        expect(botao('Tentar novamente')?.type).toBe('button');
+        expect(sentidoMarcado()).toEqual(['Volta']);
+        expect(raiz.querySelector<HTMLSelectElement>('select')!.value).toBe('1');
+        expect(filtroLembrado()).toEqual({ direction: 'return', neighborhoodId: '1' });
+        expect(texto(raiz)).not.toContain('Nenhuma carona encontrada');
+        expect(texto(raiz)).not.toContain('Escolha um bairro para ver as caronas.');
+        expect(raiz.querySelectorAll('section[aria-labelledby]')).toHaveLength(0);
+        expect(raiz.querySelectorAll('app-ride-offer-card')).toHaveLength(0);
+      });
+
+      it('"Tentar novamente" busca de novo com o mesmo filtro, sem recarregar os bairros, e o resultado aparece', async () => {
+        await escolherBairro('Centro');
+        const buscasAntes = buscar.mock.calls.length;
+        buscar.mockReturnValue(of(OFERTAS_DO_CENTRO));
+
+        await tocar('Tentar novamente');
+        await carregarResultado();
+
+        expect(buscar).toHaveBeenCalledTimes(buscasAntes + 1);
+        expect(buscar).toHaveBeenLastCalledWith({ direction: 'outbound', neighborhoodId: '1' });
+        expect(listar).toHaveBeenCalledTimes(1);
+        expect(texto(raiz)).not.toContain(AVISO_DE_FALHA);
+        expect(botao('Tentar novamente')).toBeUndefined();
+        expect(sentidoMarcado()).toEqual(['Ida']);
+        expect(raiz.querySelector<HTMLSelectElement>('select')!.value).toBe('1');
+        expect(raiz.querySelectorAll('app-ride-offer-card')).toHaveLength(4);
+        expect(filtroLembrado()).toEqual({ direction: 'outbound', neighborhoodId: '1' });
+      });
+
+      it('depois de uma falha, a busca continua viva: trocar o filtro busca de novo e o resultado aparece', async () => {
+        await escolherBairro('Centro');
+        expect(texto(raiz)).toContain(AVISO_DE_FALHA);
+        buscar.mockReturnValue(of([]));
+
+        await escolherSentido('Volta');
+        await carregarResultado();
+
+        expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '1' });
+        expect(texto(raiz)).not.toContain(AVISO_DE_FALHA);
+        expect(texto(raiz)).toContain('Nenhuma carona encontrada');
       });
     });
   });

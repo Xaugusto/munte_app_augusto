@@ -85,7 +85,7 @@
     - Falha antes porque nada é lembrado.
   - Arquivos previstos: `core/services/filtro-busca.service.{ts,spec.ts}`, `features/passenger/ride-search/ride-search.{ts,spec.ts}`
 
-- [ ] **Tarefa 8 — avisar quando o servidor não responde, mantendo o filtro**
+- [x] **Tarefa 8 — avisar quando o servidor não responde, mantendo o filtro**
   - Cobre: CA8
   - Teste primeiro:
     - `falha-de-rede.spec.ts` prova que o operador troca `status 0` por `FalhaDeRedeError` e deixa os outros erros passarem.
