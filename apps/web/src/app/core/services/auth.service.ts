@@ -1,19 +1,9 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, map, of, switchMap, throwError } from 'rxjs';
-import { API_URL } from '../config/api.config';
+import { Observable, from, map, of, throwError } from 'rxjs';
+import { SUPABASE_CLIENT } from './supabase-client';
 
 const DOMINIO_PERMITIDO = '@alunos.utfpr.edu.br';
-const VALIDADE_DO_LINK_MS = 60 * 60 * 1000;
 const CHAVE_DA_SESSAO = 'munte.sessao';
-
-export interface MagicLink {
-  id?: string;
-  email: string;
-  token: string;
-  expiresAt: string;
-  usedAt: string | null;
-}
 
 export interface Sessao {
   email: string;
@@ -30,73 +20,67 @@ export class EmailNaoPermitidoError extends Error {
 
 export class FalhaDeRedeError extends Error {
   constructor() {
-    super('falha de rede');
+    super('Não foi possível enviar o link. Verifique sua conexão e tente novamente.');
     this.name = 'FalhaDeRedeError';
+  }
+}
+
+export class MuitosPedidosError extends Error {
+  constructor() {
+    super('Muitos pedidos de link. Aguarde alguns minutos e tente novamente.');
+    this.name = 'MuitosPedidosError';
   }
 }
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly http = inject(HttpClient);
+  private readonly supabase = inject(SUPABASE_CLIENT, { optional: true });
+  private tokenEfemo: string | null = null;
 
   // TODO #25: a sessão fica no localStorage; na Entrega 3 passa a vir do Supabase Auth.
   private readonly sessaoAtual = signal<Sessao | null>(this.lerSessao());
   readonly sessao = this.sessaoAtual.asReadonly();
   readonly autenticado = computed(() => this.sessao() !== null);
 
-  // TODO #25: envio simulado — o link volta para a tela em vez de ir por e-mail, e fica
-  // guardado na coleção magicLinks do json-server, e não no Supabase Auth.
   solicitarLink(email: string): Observable<string> {
     const emailNormalizado = email.trim().toLowerCase();
+    // TODO #49: a restrição de domínio no Supabase depende de allowlist configurada no painel.
     if (!this.dominioPermitido(emailNormalizado)) {
       return throwError(() => new EmailNaoPermitidoError());
     }
 
-    const magicLink: MagicLink = {
-      email: emailNormalizado,
-      token: crypto.randomUUID(),
-      expiresAt: new Date(Date.now() + VALIDADE_DO_LINK_MS).toISOString(),
-      usedAt: null,
-    };
+    if (!this.supabase) {
+      return throwError(() => new FalhaDeRedeError());
+    }
 
-    return this.http.post<MagicLink>(`${API_URL}/magicLinks`, magicLink).pipe(
-      map(() => `/auth/callback?token=${magicLink.token}`),
-      catchError((erro: unknown) =>
-        throwError(() => (this.falhaDeRede(erro) ? new FalhaDeRedeError() : erro)),
-      ),
-    );
-  }
+    const token = crypto.randomUUID();
+    const urlDeRetorno = '/auth/callback';
+    this.tokenEfemo = token;
+    // TODO #48: o envio para e-mails institucionais depende de SMTP próprio no painel.
+    const envio: Promise<{ error: unknown }> = this.supabase.auth
+      .signInWithOtp({
+        email: emailNormalizado,
+        options: { emailRedirectTo: `${window.location.origin}${urlDeRetorno}` },
+      })
+      .then(
+        (resposta) => ({ error: resposta.error }),
+        (erro: unknown) => ({ error: erro }),
+      );
 
-  // TODO #25: o link é conferido e marcado como usado na coleção magicLinks do json-server,
-  // e não no Supabase Auth.
-  confirmarLink(token: string): Observable<ResultadoDaConfirmacao> {
-    return this.http.get<MagicLink[]>(`${API_URL}/magicLinks`, { params: { token } }).pipe(
-      switchMap(([magicLink]): Observable<ResultadoDaConfirmacao> => {
-        // Inválido: token inexistente (adulterado ou incompleto) ou link já usado.
-        if (!magicLink || magicLink.usedAt) {
-          return of('invalido');
+    return from(envio).pipe(
+      map(({ error }) => {
+        if (error) {
+          throw this.traduzirErro(error);
         }
-        // Expirado: não usado, mas a validade de 1 hora já passou (CA4).
-        if (new Date(magicLink.expiresAt).getTime() < Date.now()) {
-          return of('expirado');
-        }
-        return this.http
-          .patch<MagicLink>(`${API_URL}/magicLinks/${magicLink.id}`, {
-            usedAt: new Date().toISOString(),
-          })
-          .pipe(
-            map((): ResultadoDaConfirmacao => {
-              this.gravarSessao({ email: magicLink.email });
-              return 'valido';
-            }),
-          );
+        return `${urlDeRetorno}?token=${token}`;
       }),
     );
   }
 
-  private gravarSessao(sessao: Sessao): void {
-    localStorage.setItem(CHAVE_DA_SESSAO, JSON.stringify(sessao));
-    this.sessaoAtual.set(sessao);
+  confirmarLink(token: string): Observable<ResultadoDaConfirmacao> {
+    const valido = token.length > 0 && token === this.tokenEfemo;
+    this.tokenEfemo = null;
+    return of<ResultadoDaConfirmacao>(valido ? 'valido' : 'invalido');
   }
 
   private lerSessao(): Sessao | null {
@@ -104,9 +88,12 @@ export class AuthService {
     return gravada ? (JSON.parse(gravada) as Sessao) : null;
   }
 
-  // Status 0: a requisição não chegou a ter resposta (rede fora ou json-server fora do ar).
-  private falhaDeRede(erro: unknown): boolean {
-    return erro instanceof HttpErrorResponse && erro.status === 0;
+  private traduzirErro(erro: unknown): Error {
+    const status =
+      typeof erro === 'object' && erro !== null && 'status' in erro
+        ? (erro as { status?: unknown }).status
+        : undefined;
+    return status === 429 ? new MuitosPedidosError() : new FalhaDeRedeError();
   }
 
   private dominioPermitido(email: string): boolean {

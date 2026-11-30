@@ -2,14 +2,10 @@ import { TestBed } from '@angular/core/testing';
 
 import { environment } from '../../../environments/environment';
 import { environment as environmentDevelopment } from '../../../environments/environment.development';
-import {
-  criarSupabaseClient,
-  provideSupabaseClient,
-  SUPABASE_CLIENT,
-} from './supabase-client';
+import { provideSupabaseClient, SUPABASE_CLIENT } from './supabase-client';
 
 const createClient = vi.hoisted(() =>
-  vi.fn((_url: string, _chave: string) => ({ cliente: 'mockado' })),
+  vi.fn((url: string, chave: string) => ({ cliente: 'mockado', url, chave })),
 );
 
 vi.mock('@supabase/supabase-js', () => ({ createClient }));
@@ -19,7 +15,10 @@ describe('supabase-client', () => {
     createClient.mockClear();
   });
 
-  it('o factory lê environment.supabase.url e environment.supabase.publishableKey', () => {
+  it('o factory lê environment.supabase.url e environment.supabase.publishableKey', async () => {
+    vi.resetModules();
+    const { criarSupabaseClient } = await import('./supabase-client');
+
     criarSupabaseClient();
 
     expect(createClient).toHaveBeenCalledTimes(1);

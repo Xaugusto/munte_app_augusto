@@ -1,278 +1,241 @@
-import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { firstValueFrom } from 'rxjs';
-import { API_URL } from '../config/api.config';
-import { AuthService, EmailNaoPermitidoError, FalhaDeRedeError } from './auth.service';
+import {
+  AuthService,
+  EmailNaoPermitidoError,
+  FalhaDeRedeError,
+  ResultadoDaConfirmacao,
+} from './auth.service';
+import { SUPABASE_CLIENT } from './supabase-client';
 
-describe('AuthService.solicitarLink', () => {
-  const agora = new Date('2026-11-20T12:00:00.000Z');
-  let service: AuthService;
-  let http: HttpTestingController;
+const EMAIL = 'fulano@alunos.utfpr.edu.br';
+const REDIRECT = `${window.location.origin}/auth/callback`;
 
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(agora);
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    });
-    service = TestBed.inject(AuthService);
-    http = TestBed.inject(HttpTestingController);
-  });
+interface ClienteFalso {
+  signInWithOtp: ReturnType<typeof vi.fn>;
+  getSession: ReturnType<typeof vi.fn>;
+  onAuthStateChange: ReturnType<typeof vi.fn>;
+  signOut: ReturnType<typeof vi.fn>;
+}
 
-  afterEach(() => {
-    http.verify();
-    vi.useRealTimers();
-  });
+interface Contexto {
+  service: AuthService;
+  http: HttpTestingController;
+  cliente: ClienteFalso;
+}
 
-  it('CA1: grava o link em POST /magicLinks com e-mail, token e validade de 1 hora e devolve o link do callback', async () => {
-    const link = firstValueFrom(service.solicitarLink('fulano@alunos.utfpr.edu.br'));
-
-    const req = http.expectOne(`${API_URL}/magicLinks`);
-    expect(req.request.method).toBe('POST');
-    const corpo = req.request.body as { email: string; token: string; expiresAt: string };
-    expect(corpo.email).toBe('fulano@alunos.utfpr.edu.br');
-    expect(typeof corpo.token).toBe('string');
-    expect(corpo.token.length).toBeGreaterThan(0);
-    expect(corpo.expiresAt).toBe('2026-11-20T13:00:00.000Z');
-    req.flush({ id: '1', ...corpo });
-
-    expect(await link).toBe(`/auth/callback?token=${corpo.token}`);
-  });
-
-  it('CA1: normaliza o e-mail (espaços e maiúsculas) antes de gravar', async () => {
-    const link = firstValueFrom(service.solicitarLink('  Fulano@Alunos.UTFPR.edu.br '));
-
-    const req = http.expectOne(`${API_URL}/magicLinks`);
-    expect((req.request.body as { email: string }).email).toBe('fulano@alunos.utfpr.edu.br');
-    req.flush({ id: '1', ...(req.request.body as object) });
-
-    await link;
-  });
-
-  it.each(['fulano@utfpr.edu.br', 'fulano@gmail.com', 'fulano@alunos.utfpr.edu.br.x.com'])(
-    'CA3: rejeita %s sem fazer requisição',
-    async (email) => {
-      await expect(firstValueFrom(service.solicitarLink(email))).rejects.toBeInstanceOf(
-        EmailNaoPermitidoError,
-      );
-
-      http.expectNone(() => true);
-    },
-  );
-
-  it('CA6: falha de rede no POST /magicLinks vira FalhaDeRedeError', async () => {
-    const link = firstValueFrom(service.solicitarLink('fulano@alunos.utfpr.edu.br'));
-
-    http.expectOne(`${API_URL}/magicLinks`).error(new ProgressEvent('error'));
-
-    await expect(link).rejects.toBeInstanceOf(FalhaDeRedeError);
-  });
-
-  it('CA6: resposta de erro do servidor (500) não vira FalhaDeRedeError e propaga como está', async () => {
-    const link = firstValueFrom(service.solicitarLink('fulano@alunos.utfpr.edu.br'));
-
-    http
-      .expectOne(`${API_URL}/magicLinks`)
-      .flush(null, { status: 500, statusText: 'Internal Server Error' });
-
-    const erro: unknown = await link.catch((e: unknown) => e);
-    expect(erro).toBeInstanceOf(HttpErrorResponse);
-    expect(erro).not.toBeInstanceOf(FalhaDeRedeError);
-    expect((erro as HttpErrorResponse).status).toBe(500);
-  });
-});
-
-describe('AuthService.confirmarLink', () => {
-  const agora = new Date('2026-11-20T12:00:00.000Z');
-  const linkValido = {
-    id: '1',
-    email: 'fulano@alunos.utfpr.edu.br',
-    token: 'token-valido',
-    expiresAt: '2026-11-20T12:30:00.000Z',
-    usedAt: null,
+function configurar(): Contexto {
+  const cliente: ClienteFalso = {
+    signInWithOtp: vi.fn(),
+    getSession: vi.fn(),
+    onAuthStateChange: vi.fn(),
+    signOut: vi.fn(),
   };
-  let service: AuthService;
-  let http: HttpTestingController;
+  cliente.signInWithOtp.mockResolvedValue({ data: { user: null }, error: null });
+
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      { provide: SUPABASE_CLIENT, useValue: { auth: cliente } as unknown as SupabaseClient },
+    ],
+  });
+
+  return {
+    service: TestBed.inject(AuthService),
+    http: TestBed.inject(HttpTestingController),
+    cliente,
+  };
+}
+
+function solicitar(service: AuthService, http: HttpTestingController, email: string): Promise<string> {
+  const resultado = firstValueFrom(service.solicitarLink(email));
+  http.expectNone(() => true);
+  return resultado;
+}
+
+function confirmar(
+  service: AuthService,
+  http: HttpTestingController,
+  token: string,
+): Promise<ResultadoDaConfirmacao> {
+  const resultado = firstValueFrom(service.confirmarLink(token));
+  http.expectNone(() => true);
+  return resultado;
+}
+
+function tokenDoLink(link: string): string {
+  const url = new URL(link, window.location.origin);
+  expect(url.pathname).toBe('/auth/callback');
+  const token = url.searchParams.get('token') ?? '';
+  expect(token.length).toBeGreaterThan(0);
+  return token;
+}
+
+async function mensagemDoErro(promise: Promise<unknown>): Promise<string> {
+  const erro = await promise.catch((valor: unknown) => valor);
+  expect(erro).toBeInstanceOf(Error);
+  return (erro as Error).message;
+}
+
+describe('AuthService.solicitarLink com o client do Supabase', () => {
+  let contexto: Contexto;
+  let uuid: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     localStorage.clear();
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(agora);
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    });
-    service = TestBed.inject(AuthService);
-    http = TestBed.inject(HttpTestingController);
+    contexto = configurar();
+    uuid = vi.spyOn(crypto, 'randomUUID').mockReturnValue('11111111-2222-3333-4444-555555555555');
   });
 
   afterEach(() => {
-    http.verify();
-    vi.useRealTimers();
+    uuid.mockRestore();
+    contexto.http.verify();
     localStorage.clear();
   });
 
-  it('CA2: link existente, não usado e dentro do prazo faz PATCH usedAt, grava a sessão e retorna "valido"', async () => {
-    const resultado = firstValueFrom(service.confirmarLink('token-valido'));
+  it('CA10: chama signInWithOtp com e-mail normalizado e emailRedirectTo e devolve URL com token efêmero', async () => {
+    const link = await solicitar(contexto.service, contexto.http, '  Fulano@Alunos.UTFPR.edu.br ');
 
-    const busca = http.expectOne(
-      (req) =>
-        req.method === 'GET' &&
-        req.url === `${API_URL}/magicLinks` &&
-        req.params.get('token') === 'token-valido',
+    expect(contexto.cliente.signInWithOtp).toHaveBeenCalledExactlyOnceWith({
+      email: EMAIL,
+      options: { emailRedirectTo: REDIRECT },
+    });
+    expect(link).toBe('/auth/callback?token=11111111-2222-3333-4444-555555555555');
+    expect(tokenDoLink(link)).not.toBe(EMAIL);
+    expect(crypto.randomUUID).toHaveBeenCalledTimes(1);
+  });
+
+  it('CA2: repetir o mesmo e-mail chama signInWithOtp com o mesmo e-mail normalizado nas duas vezes', async () => {
+    await solicitar(contexto.service, contexto.http, 'FULANO@alunos.utfpr.edu.br');
+    await solicitar(contexto.service, contexto.http, 'fulano@alunos.utfpr.edu.br');
+
+    expect(contexto.cliente.signInWithOtp).toHaveBeenCalledTimes(2);
+    expect(contexto.cliente.signInWithOtp).toHaveBeenNthCalledWith(1, {
+      email: EMAIL,
+      options: { emailRedirectTo: REDIRECT },
+    });
+    expect(contexto.cliente.signInWithOtp).toHaveBeenNthCalledWith(2, {
+      email: EMAIL,
+      options: { emailRedirectTo: REDIRECT },
+    });
+  });
+
+  it.each([
+    'fulano@gmail.com',
+    'fulano@utfpr.edu.br',
+    'fulano@alunos.utfpr.edu.br.x.com',
+  ])('CA9: rejeita %s sem chamar o client', async (email) => {
+    const erro = await firstValueFrom(contexto.service.solicitarLink(email)).catch(
+      (valor: unknown) => valor,
     );
-    busca.flush([linkValido]);
 
-    const marcacao = http.expectOne(`${API_URL}/magicLinks/1`);
-    expect(marcacao.request.method).toBe('PATCH');
-    expect(marcacao.request.body).toEqual({ usedAt: '2026-11-20T12:00:00.000Z' });
-    expect(service.sessao()).toBeNull();
-    marcacao.flush({ ...linkValido, usedAt: '2026-11-20T12:00:00.000Z' });
-
-    expect(await resultado).toBe('valido');
-    expect(service.sessao()).toEqual({ email: 'fulano@alunos.utfpr.edu.br' });
-    expect(JSON.parse(localStorage.getItem('munte.sessao') ?? 'null')).toEqual({
-      email: 'fulano@alunos.utfpr.edu.br',
-    });
+    expect(erro).toBeInstanceOf(EmailNaoPermitidoError);
+    expect(contexto.cliente.signInWithOtp).not.toHaveBeenCalled();
+    contexto.http.expectNone(() => true);
   });
 
-  it('CA3: token inexistente retorna "invalido", sem PATCH e sem gravar sessão', async () => {
-    const resultado = firstValueFrom(service.confirmarLink('token-adulterado'));
-
-    http
-      .expectOne(
-        (req) =>
-          req.method === 'GET' &&
-          req.url === `${API_URL}/magicLinks` &&
-          req.params.get('token') === 'token-adulterado',
-      )
-      .flush([]);
-
-    expect(await resultado).toBe('invalido');
-    http.expectNone(() => true);
-    expect(service.sessao()).toBeNull();
-    expect(localStorage.getItem('munte.sessao')).toBeNull();
-  });
-
-  it('CA3: token já usado (usedAt preenchido) retorna "invalido", sem PATCH e sem gravar sessão', async () => {
-    const resultado = firstValueFrom(service.confirmarLink('token-valido'));
-
-    http
-      .expectOne(
-        (req) =>
-          req.method === 'GET' &&
-          req.url === `${API_URL}/magicLinks` &&
-          req.params.get('token') === 'token-valido',
-      )
-      .flush([{ ...linkValido, usedAt: '2026-11-20T11:45:00.000Z' }]);
-
-    expect(await resultado).toBe('invalido');
-    http.expectNone(() => true);
-    expect(service.sessao()).toBeNull();
-    expect(localStorage.getItem('munte.sessao')).toBeNull();
-  });
-
-  it('CA4: link com expiresAt no passado retorna "expirado", sem PATCH e sem gravar sessão', async () => {
-    const resultado = firstValueFrom(service.confirmarLink('token-valido'));
-
-    http
-      .expectOne(
-        (req) =>
-          req.method === 'GET' &&
-          req.url === `${API_URL}/magicLinks` &&
-          req.params.get('token') === 'token-valido',
-      )
-      .flush([{ ...linkValido, expiresAt: '2026-11-20T11:59:59.999Z' }]);
-
-    http.expectNone(() => true);
-    expect(await resultado).toBe('expirado');
-    expect(service.sessao()).toBeNull();
-    expect(localStorage.getItem('munte.sessao')).toBeNull();
-  });
-
-  it('CA4: no instante exato de expiresAt o link ainda vale (expirado é só expiresAt no passado)', async () => {
-    const resultado = firstValueFrom(service.confirmarLink('token-valido'));
-
-    http
-      .expectOne(
-        (req) =>
-          req.method === 'GET' &&
-          req.url === `${API_URL}/magicLinks` &&
-          req.params.get('token') === 'token-valido',
-      )
-      .flush([{ ...linkValido, expiresAt: '2026-11-20T12:00:00.000Z' }]);
-
-    http
-      .expectOne(`${API_URL}/magicLinks/1`)
-      .flush({ ...linkValido, usedAt: '2026-11-20T12:00:00.000Z' });
-
-    expect(await resultado).toBe('valido');
-  });
-
-  it('CA3: link já usado e também vencido retorna "invalido" (o uso é conferido antes da validade)', async () => {
-    const resultado = firstValueFrom(service.confirmarLink('token-valido'));
-
-    http
-      .expectOne(
-        (req) =>
-          req.method === 'GET' &&
-          req.url === `${API_URL}/magicLinks` &&
-          req.params.get('token') === 'token-valido',
-      )
-      .flush([
-        {
-          ...linkValido,
-          expiresAt: '2026-11-20T11:00:00.000Z',
-          usedAt: '2026-11-20T10:30:00.000Z',
-        },
-      ]);
-
-    http.expectNone(() => true);
-    expect(await resultado).toBe('invalido');
-    expect(service.sessao()).toBeNull();
-  });
-
-  it('CA2: a sessão gravada no localStorage é lida quando o app abre de novo', () => {
-    localStorage.setItem('munte.sessao', JSON.stringify({ email: 'fulano@alunos.utfpr.edu.br' }));
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+  it('CA10: erro 429 retornado em { error } vira a mensagem de excesso de envios', async () => {
+    contexto.cliente.signInWithOtp.mockResolvedValueOnce({
+      data: { user: null },
+      error: { status: 429, message: 'rate limit' },
     });
 
-    const serviceNovo = TestBed.inject(AuthService);
-    http = TestBed.inject(HttpTestingController);
+    const mensagem = await mensagemDoErro(solicitar(contexto.service, contexto.http, EMAIL));
 
-    expect(serviceNovo.sessao()).toEqual({ email: 'fulano@alunos.utfpr.edu.br' });
+    expect(mensagem).toBe('Muitos pedidos de link. Aguarde alguns minutos e tente novamente.');
+    expect(contexto.cliente.signInWithOtp).toHaveBeenCalledOnce();
+  });
+
+  it('CA10: erro 429 rejeitado pela Promise vira a mensagem de excesso de envios', async () => {
+    contexto.cliente.signInWithOtp.mockRejectedValueOnce({ status: 429, message: 'rate limit' });
+
+    const mensagem = await mensagemDoErro(solicitar(contexto.service, contexto.http, EMAIL));
+
+    expect(mensagem).toBe('Muitos pedidos de link. Aguarde alguns minutos e tente novamente.');
+  });
+
+  it('CA10: falha de rede retornada em { error } vira a mensagem de envio', async () => {
+    contexto.cliente.signInWithOtp.mockResolvedValueOnce({
+      data: { user: null },
+      error: new Error('Failed to fetch'),
+    });
+
+    const erro = await solicitar(contexto.service, contexto.http, EMAIL).catch(
+      (valor: unknown) => valor,
+    );
+
+    expect(erro).toBeInstanceOf(FalhaDeRedeError);
+    expect((erro as Error).message).toBe(
+      'Não foi possível enviar o link. Verifique sua conexão e tente novamente.',
+    );
+  });
+
+  it('CA10: falha de rede rejeitada pela Promise vira a mensagem de envio', async () => {
+    contexto.cliente.signInWithOtp.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    const mensagem = await mensagemDoErro(solicitar(contexto.service, contexto.http, EMAIL));
+
+    expect(mensagem).toBe(
+      'Não foi possível enviar o link. Verifique sua conexão e tente novamente.',
+    );
   });
 });
 
-describe('AuthService.autenticado', () => {
-  function criarService(): AuthService {
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    });
-    return TestBed.inject(AuthService);
-  }
+describe('AuthService.confirmarLink como shim da Tarefa 4', () => {
+  let contexto: Contexto;
+  let uuid: ReturnType<typeof vi.spyOn>;
+  let gravar: ReturnType<typeof vi.spyOn> | undefined;
 
   beforeEach(() => {
     localStorage.clear();
+    gravar = undefined;
+    contexto = configurar();
+    uuid = vi.spyOn(crypto, 'randomUUID').mockReturnValue('11111111-2222-3333-4444-555555555555');
   });
 
   afterEach(() => {
+    gravar?.mockRestore();
+    uuid.mockRestore();
+    contexto.http.verify();
     localStorage.clear();
   });
 
-  it('CA3: sem sessão, autenticado() é falso', () => {
-    const service = criarService();
+  it('CA9: o token da query não é o e-mail, vale uma vez e não grava sessão nem magicLinks', async () => {
+    gravar = vi.spyOn(Storage.prototype, 'setItem');
+    const link = await solicitar(contexto.service, contexto.http, EMAIL);
+    const token = tokenDoLink(link);
 
-    expect(service.autenticado()).toBe(false);
+    expect(token).not.toBe(EMAIL);
+    expect(await confirmar(contexto.service, contexto.http, token)).toBe('valido');
+    expect(await confirmar(contexto.service, contexto.http, token)).toBe('invalido');
+    expect(await confirmar(contexto.service, contexto.http, EMAIL)).toBe('invalido');
+    expect(gravar).not.toHaveBeenCalledWith('munte.sessao', expect.any(String));
+    expect(localStorage.getItem('munte.sessao')).toBeNull();
+    expect(contexto.cliente.signInWithOtp).toHaveBeenCalledTimes(1);
   });
 
-  it('CA2: com sessão, autenticado() é verdadeiro', () => {
-    localStorage.setItem('munte.sessao', JSON.stringify({ email: 'fulano@alunos.utfpr.edu.br' }));
+  it('CA9: com token inválido o acesso fica bloqueado e um novo link pode ser pedido', async () => {
+    expect(await confirmar(contexto.service, contexto.http, 'token-adulterado')).toBe('invalido');
+    expect(localStorage.getItem('munte.sessao')).toBeNull();
 
-    const service = criarService();
+    const link = await solicitar(contexto.service, contexto.http, EMAIL);
 
-    expect(service.autenticado()).toBe(true);
+    expect(tokenDoLink(link)).not.toBe('token-adulterado');
+    expect(contexto.cliente.signInWithOtp).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SUPABASE_CLIENT', () => {
+  it('não é providedIn: root: sem provider o token não pode ser injetado', () => {
+    TestBed.configureTestingModule({});
+
+    expect(() => TestBed.inject(SUPABASE_CLIENT)).toThrow(/No provider.*SUPABASE_CLIENT/);
   });
 });

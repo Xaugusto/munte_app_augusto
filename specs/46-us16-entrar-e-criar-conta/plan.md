@@ -24,7 +24,7 @@
   - Arquivos previstos: `apps/web/package.json`, `package-lock.json`, `apps/web/src/environments/environment.ts`, `environment.development.ts`, `apps/web/src/app/core/services/supabase-client.ts` + spec, `app.config.ts`
   - Fecha verde: `npm run test:ci` e `npm run build` em `apps/web`
 
-- [ ] **Tarefa 2 — reescrever o AuthService para envio de link, domínio e erros**
+- [x] **Tarefa 2 — reescrever o AuthService para envio de link, domínio e erros**
   - Cobre: CA2, CA9, CA10
   - Teste primeiro: `auth.service.spec.ts`, com cliente falso, prova que `solicitarLink` chama `signInWithOtp` com `emailRedirectTo`, que `gmail.com` e `@utfpr.edu.br` são rejeitados sem chamar o client, que erro 429 produz "Muitos pedidos de link. Aguarde alguns minutos e tente novamente.", que erro sem rede produz "Não foi possível enviar o link. Verifique sua conexão e tente novamente." e que repetir o mesmo e-mail aponta para o mesmo usuário. Mantém `solicitarLink(email): Observable<string>` e `confirmarLink(token)` como shims para não quebrar login/callback. Falha antes porque o service ainda grava `magicLinks` no json-server. O teste também prova que o token da query não é o e-mail, que ele é aceito apenas uma vez no callback e que o token de injeção do client continua sem `providedIn: 'root'`.
   - Injeção do client: `SUPABASE_CLIENT = new InjectionToken<SupabaseClient>('SUPABASE_CLIENT')` fica em `supabase-client.ts` sem `providedIn: 'root'`; `provideSupabaseClient()` no `app.config.ts` é a única fonte de registro, e o `AuthService` usa `inject(SUPABASE_CLIENT)` direto como campo, sem `Injector` ou `runInInjectionContext`.
