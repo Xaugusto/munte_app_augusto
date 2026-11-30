@@ -212,6 +212,17 @@ Contador de viagens voluntárias e estimativa de impacto no campus. Cabeçalho r
 
 **Regras relacionadas:** RN03, RN15
 
+### US15 — endereço do ponto de encontro · `Must Have` · `S` · Status: `Ready`
+
+**Como** passageiro da comunidade UTFPR, **eu quero** ver o endereço do ponto de encontro nos detalhes da oferta **para que** eu saiba em que rua encontrar o motorista sem precisar perguntar.
+
+**Critérios de aceite:**
+
+- [ ] **Dado** oferta cujo ponto de encontro tem CEP cadastrado, **quando** abro os detalhes, **então** vejo o endereço do ponto (rua, bairro, cidade/UF), consultado no ViaCEP.
+- [ ] **Dado** que o ViaCEP não responde, **quando** abro os detalhes, **então** vejo "Endereço indisponível." no lugar do endereço, e o restante dos detalhes continua visível.
+
+**Regras relacionadas:** RN01, RN02
+
 ## 🛡️ 5. Regras de Negócio (Constraints)
 
 | ID | Regra | Stories |
@@ -270,6 +281,7 @@ Detalhe de implementação (Service Workers, tempos, canais) fica para o `archit
 | 2026-11-22 | 1.3.1 | US12 implementada (Issue #8): status `Done` e critérios de aceite marcados. |
 | 2026-11-23 | 1.4.0 | Divisão da US01 (#33): US01 fica com a oferta de um trecho (ponto, horário futuro, vagas, observações, descarte); ida e volta, "Repetir oferta habitual", pré-preenchimento por turno e bloqueio sem veículo vão para a nova US14 (`Draft`). RN03 passa a US01 e US14; RN15 passa à US14. US12 corrigida de `Done` para `Live`. |
 | 2026-11-25 | 1.4.1 | US01 implementada (Issue #3): status `Live` e critérios de aceite marcados. |
+| 2026-11-29 | 1.5.0 | Nova US15 (#39): endereço do ponto de encontro nos detalhes da oferta, consultado no ViaCEP pelo CEP do ponto (ID20). |
 
 ---
 
