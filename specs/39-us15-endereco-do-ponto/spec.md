@@ -1,6 +1,6 @@
 ---
 issue: 39
-status: rascunho   # rascunho | aprovada
+status: aprovada   # rascunho | aprovada
 ---
 
 # US15 — endereço do ponto de encontro
