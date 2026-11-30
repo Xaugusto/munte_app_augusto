@@ -71,7 +71,7 @@ apps/web/src/app/
 │   ├── config/                        # Constantes de configuração (API_URL, VIACEP_URL, PONTO_NA_FACULDADE)
 │   └── models/                        # Interfaces/Types compartilhados (User, RideOffer, RideRequest, Notification, etc.)
 ├── shared/                            # Componentes burros (dumb), Pipes, Diretivas
-│   ├── components/                    # Button, Card, Input, Modal, Toast, Spinner, Badge...
+│   ├── components/                    # Shell (casca: rota pai), Header, Footer; Button, Card, Input, Modal, Toast, Spinner, Badge...
 │   ├── pipes/                         # dateBr, currencyBr, statusLabel, truncate...
 │   └── directives/                    # autofocus, clickOutside, mask...
 └── features/                          # Uma pasta por domínio de negócio (lazy loaded)
@@ -199,7 +199,7 @@ ID14	input() / output() tipados — comunicação pai↔filho: @Component({...})
 ID15	Services com inject() — comunicação entre componentes não-hierárquicos: private rideService = inject(RideService); em core/services/. Services são providedIn: 'root'.
 ID16	Roteamento funcional provideRouter() + withComponentInputBinding() — rotas em app.routes.ts: export const routes: Routes = [...]; bootstrap: provideRouter(routes, withComponentInputBinding()). Parâmetros da URL viram input() no componente destino.
 ID17	Consumo de parâmetros via input() — no componente: rideId = input.required<string>(); — o router popula automaticamente via withComponentInputBinding().
-ID18	Rotas aninhadas (child routes) — layout shell com <router-outlet> pai + features lazy: path: 'driver', loadChildren: () => import('./features/driver/driver.routes').then(m => m.DRIVER_ROUTES).
+ID18	Rotas aninhadas (child routes) — a casca Shell (shared/components/shell/, com Header, <main><router-outlet /></main> e Footer) é a rota pai em app.routes.ts: { path: '', component: Shell, children: [...] }; as telas são filhas, carregadas com loadComponent: () => import('./features/passenger/ride-search/ride-search').then(m => m.RideSearch). O template do App fica só com <router-outlet />.
 ID19	Functional Guards + Resolvers — authGuard: CanActivateFn = () => inject(AuthService).autenticado() ? true : inject(Router).createUrlTree(['/entrar']); — ligado na rota com canActivate: [authGuard]. Guard de saída: confirmarDescarteGuard: CanDeactivateFn<PodeSair> = (tela) => tela.podeSair() || window.confirm(...) — ligado com canDeactivate: [confirmarDescarteGuard]; PodeSair mora em core/guards/ para o guard não importar features/. Resolver: rideResolver = () => inject(RideService).getById(inject(ActivatedRoute).snapshot.params['id']);.
 ID20	Requisições GET assíncronas a uma API pública — EnderecoService.buscarPorCep(cep) faz this.http.get(`${VIACEP_URL}/${cep}/json/`) no ViaCEP e devolve Observable<Endereco | null> ({ "erro": "true" } vira null); a tela de detalhes da oferta o consome com toSignal(toObservable(oferta).pipe(switchMap(...))), com startWith (carregando) e catchError (indisponível) dentro do switchMap.
 ID21	Auth JWT com BaaS (Supabase) — AuthService encapsula supabase.auth: signInWithOtp({ email }) com link de confirmação, getSession(), onAuthStateChange(). Somente e-mails institucionais @alunos.utfpr.edu.br (PRD 1.3.0). Token no interceptor.
@@ -214,7 +214,7 @@ ID29–ID33	IA-Assisted SDD — Issues no GitHub Projects (Kanban). PRD → Arch
 
 8. Contrato dos Dados
 Fase	Onde Mora	Formato
-MVP (Entrega 2)	apps/api/db.json	JSON estruturado espelhando o ER acima (arrays por entidade: users, vehicles, rideOffers, rideRequests, neighborhoods, pickupPoints, notifications, magicLinks). A sessão do aluno fica no localStorage (chave munte.sessao, { email }) até a Entrega 3 (#25). rideOffers nasce vazia (o json-server só cria a rota para chaves existentes); neighborhoods e pickupPoints têm dados de exemplo até a #35 (os pickupPoints com CEPs reais de Curitiba, conferidos no ViaCEP)
+MVP (Entrega 2)	apps/api/db.json	JSON estruturado espelhando o ER acima (arrays por entidade: users, vehicles, rideOffers, rideRequests, neighborhoods, pickupPoints, notifications, magicLinks). A sessão do aluno fica no localStorage (chave munte.sessao, { email }) até a Entrega 3 (#25). O último filtro da busca fica no localStorage deste navegador (chave munte.filtroBusca, { direction, neighborhoodId }), e não na conta do aluno. rideOffers nasce vazia (o json-server só cria a rota para chaves existentes); neighborhoods e pickupPoints têm dados de exemplo até a #35 (os pickupPoints com CEPs reais de Curitiba, conferidos no ViaCEP)
 Entrega 3	Supabase (Postgres)	Tabelas relacionais com FKs, RLS (Row Level Security) por user_id, triggers para availableSeats decrement, Realtime subscriptions em ride_requests e notifications
 
 
@@ -233,6 +233,7 @@ Data	Versão	O que mudou
 2026-11-20	1.1.1	Remoção do campo role de User (glossário e diagrama ER), pois o PRD 1.3.0 restringe o app a alunos de graduação
 2026-11-22	1.2.0	US12 (#8): coleção magicLinks (glossário, ER e Seção 8), pasta features/inicio/ (Seção 4); ID21 passa a @alunos.utfpr.edu.br; ID19 corrigido para canActivate (withGuards não existe na API do Angular)
 2026-11-25	1.3.0	US01 (#3): RideOffer sem vehicleId até a US14 e notes '' quando vazio (glossário); pasta core/config/ e confirmarDescarteGuard (Seção 4, ID19); ID24 alinhado ao botão [disabled]="form.invalid || enviando()"; rideOffers vazia e bairros de exemplo (#35) na Seção 8
+2026-11-29	1.4.0	US02 (#4): casca Shell em shared/components/ (Seção 4); ID18 alinhado ao Shell como rota pai, em vez do loadChildren de exemplo; chave munte.filtroBusca no localStorage (Seção 8)
 2026-11-29	1.5.0	US15 (#39): PickupPoint.cep? e Endereco (glossário e ER); EnderecoService e VIACEP_URL (Seção 4); ViaCEP como API pública (Seção 2); ID20 alinhado ao EnderecoService; CEPs de exemplo nos pickupPoints (Seção 8)
 
 

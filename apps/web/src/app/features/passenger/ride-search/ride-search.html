@@ -1,0 +1,77 @@
+<section
+  class="mx-auto flex w-full max-w-md flex-col gap-4 rounded-lg border border-borda bg-superficie p-6"
+>
+  <h1 class="text-2xl font-semibold text-texto">Buscar caronas</h1>
+
+  <app-ride-search-filter
+    [neighborhoods]="neighborhoods()"
+    [(direction)]="direction"
+    [(neighborhoodId)]="neighborhoodId"
+  />
+
+  @if (falhou()) {
+    <!-- O filtro continua marcado acima: o aviso não mexe nele (CA8). -->
+    <div class="flex flex-col gap-3">
+      <p role="alert" class="text-sm font-semibold text-perigo">
+        Não foi possível carregar as caronas. Verifique sua conexão e tente novamente.
+      </p>
+      <div>
+        <button
+          type="button"
+          (click)="tentarDeNovo()"
+          class="rounded-lg border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto hover:border-primaria-hover hover:text-primaria-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+        >
+          Tentar novamente
+        </button>
+      </div>
+    </div>
+  } @else if (carregando()) {
+    <!-- A espera pelo servidor (CA9), pelos bairros ou pelas ofertas, fora do @defer: o @loading
+    dele é a espera pelo código do cartão, e não pela resposta. -->
+    <p role="status" class="text-base text-texto-suave">Carregando caronas…</p>
+  } @else if (neighborhoodId()) {
+    @if (semResultado()) {
+      <!-- Fora do @defer: o aviso não usa o cartão, e não espera o código dele chegar. -->
+      <div class="flex flex-col gap-3">
+        <p class="text-base text-texto">Nenhuma carona encontrada</p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            (click)="alternarSentido()"
+            class="rounded-lg border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto hover:border-primaria-hover hover:text-primaria-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+          >
+            Ver a {{ rotuloDoSentidoOposto() }}
+          </button>
+          <button
+            type="button"
+            (click)="limparFiltro()"
+            class="rounded-lg border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto hover:border-primaria-hover hover:text-primaria-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+          >
+            Limpar filtro
+          </button>
+        </div>
+      </div>
+    } @else {
+      <!-- O código do cartão sai do pacote inicial (ID9): sem gatilho, o @defer usa "on idle" e o
+      baixa assim que o navegador fica ocioso depois de um bairro ser escolhido. -->
+      @defer {
+        @for (grupo of grupos(); track grupo.ponto.id) {
+          <section class="flex flex-col gap-2" [attr.aria-labelledby]="'ponto-' + grupo.ponto.id">
+            <h2 [id]="'ponto-' + grupo.ponto.id" class="text-lg font-semibold text-texto">
+              {{ grupo.ponto.label }}
+            </h2>
+            @for (oferta of grupo.ofertas; track oferta.id) {
+              <app-ride-offer-card [oferta]="oferta" (selecionada)="abrirOferta($event)" />
+            } @empty {
+              <p class="text-sm text-texto-suave">Nenhuma carona neste ponto.</p>
+            }
+          </section>
+        }
+      } @loading {
+        <p class="text-base text-texto-suave">Preparando os resultados…</p>
+      }
+    }
+  } @else {
+    <p class="text-base text-texto-suave">Escolha um bairro para ver as caronas.</p>
+  }
+</section>

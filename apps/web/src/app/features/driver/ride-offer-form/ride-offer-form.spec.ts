@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ErrorHandler, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of, throwError } from 'rxjs';
@@ -82,9 +83,16 @@ function campoPorRotulo<T extends HTMLElement>(raiz: HTMLElement, rotulo: string
 async function abrirFormulario(): Promise<{ harness: RouterTestingHarness; raiz: HTMLElement }> {
   configurar(true);
   const harness = await RouterTestingHarness.create();
-  await harness.navigateByUrl('/ofertas/nova', RideOfferForm);
+  await harness.navigateByUrl('/ofertas/nova');
   harness.detectChanges();
-  return { harness, raiz: harness.routeNativeElement as HTMLElement };
+  return { harness, raiz: telaDoFormulario(harness) };
+}
+
+// A rota ativa é a casca (Shell); o formulário fica no <main> dela.
+function telaDoFormulario(harness: RouterTestingHarness): HTMLElement {
+  const tela = harness.fixture.debugElement.query(By.directive(RideOfferForm));
+  expect(tela, 'tela do formulário').toBeTruthy();
+  return tela.nativeElement as HTMLElement;
 }
 
 function mensagemDoCampo(raiz: HTMLElement, campo: HTMLElement): string | undefined {
@@ -120,9 +128,9 @@ describe('RideOfferForm (formulário de nova oferta)', () => {
     configurar(true);
     const harness = await RouterTestingHarness.create();
 
-    await harness.navigateByUrl('/ofertas/nova', RideOfferForm);
+    await harness.navigateByUrl('/ofertas/nova');
     harness.detectChanges();
-    const raiz = harness.routeNativeElement as HTMLElement;
+    const raiz = telaDoFormulario(harness);
 
     expect(TestBed.inject(Router).url).toBe('/ofertas/nova');
 

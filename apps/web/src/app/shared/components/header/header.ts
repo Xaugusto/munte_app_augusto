@@ -12,11 +12,12 @@ interface LinkNavegacao {
   templateUrl: './header.html',
 })
 export class Header {
-  // O link "Oferecer carona" aparece sempre: o Header não conhece a sessão (shared/ não importa
-  // core/); sem sessão, o authGuard da rota leva à tela Entrar.
+  // Os links "Oferecer carona" e "Buscar caronas" aparecem sempre: o Header não conhece a sessão
+  // (shared/ não importa core/); sem sessão, o authGuard da rota leva à tela Entrar.
   protected readonly links: readonly LinkNavegacao[] = [
     { rotulo: 'Entrar', caminho: '/entrar' },
     { rotulo: 'Oferecer carona', caminho: '/ofertas/nova' },
+    { rotulo: 'Buscar caronas', caminho: '/caronas' },
   ];
 
   protected readonly menuAberto = signal(false);

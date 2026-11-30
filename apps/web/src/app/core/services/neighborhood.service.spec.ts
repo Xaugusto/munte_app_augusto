@@ -1,9 +1,10 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../config/api.config';
 import { Neighborhood } from '../models/neighborhood';
+import { FalhaDeRedeError } from './auth.service';
 import { NeighborhoodService } from './neighborhood.service';
 
 describe('NeighborhoodService.listar', () => {
@@ -44,5 +45,26 @@ describe('NeighborhoodService.listar', () => {
     req.flush(bairros);
 
     expect(await resultado).toEqual(bairros);
+  });
+
+  it('CA8: sem resposta do servidor (status 0) no GET /neighborhoods vira FalhaDeRedeError', async () => {
+    const resultado = firstValueFrom(service.listar());
+
+    http.expectOne((r) => r.url === `${API_URL}/neighborhoods`).error(new ProgressEvent('error'));
+
+    await expect(resultado).rejects.toBeInstanceOf(FalhaDeRedeError);
+  });
+
+  it('CA8: resposta de erro do servidor (500) não vira FalhaDeRedeError e propaga como está', async () => {
+    const resultado = firstValueFrom(service.listar());
+
+    http
+      .expectOne((r) => r.url === `${API_URL}/neighborhoods`)
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+
+    const erro: unknown = await resultado.catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(HttpErrorResponse);
+    expect(erro).not.toBeInstanceOf(FalhaDeRedeError);
+    expect((erro as HttpErrorResponse).status).toBe(500);
   });
 });
