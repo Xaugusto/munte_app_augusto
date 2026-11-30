@@ -7,7 +7,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Angular-DD0031?style=for-the-badge&logo=angular&logoColor=white" alt="Angular">
-  <img src="https://img.shields.io/badge/Bootstrap-7952B3?style=for-the-badge&logo=bootstrap&logoColor=white" alt="Bootstrap">
+  <img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
   <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase">
   <img src="https://img.shields.io/badge/Figma-F24E1E?style=for-the-badge&logo=figma&logoColor=white" alt="Figma">
 </p>
@@ -38,6 +38,88 @@ Plataforma voluntária e sem custos para conectar alunos de graduação da UTFPR
 | [Design Tokens](docs/design-tokens.md) | Paleta, tipografia, espaçamento e identidade PWA |
 | [Checklist](docs/checklist.md) | Indicadores da disciplina |
 
+## 🗂️ Modelo de dados (ER)
+
+```mermaid
+erDiagram
+    USER ||--o{ VEHICLE : owns
+    USER ||--o{ RIDE_OFFER : creates
+    USER ||--o{ RIDE_REQUEST : makes
+    USER ||--o{ NOTIFICATION : receives
+    USER {
+        string id PK
+        string name
+        string email
+        string utfappsId
+        string avatarUrl
+    }
+    VEHICLE {
+        string id PK
+        string driverId FK
+        string plate
+        string model
+        string color
+        int seats
+        boolean isActive
+    }
+    RIDE_OFFER ||--o{ RIDE_REQUEST : receives
+    RIDE_OFFER {
+        string id PK
+        string driverId FK
+        string vehicleId FK "entra com a US14"
+        string direction
+        string neighborhoodId FK
+        string pickupPointId FK
+        datetime departureTime
+        int totalSeats
+        int availableSeats
+        string status
+        string notes
+        datetime createdAt
+    }
+    RIDE_REQUEST {
+        string id PK
+        string rideOfferId FK
+        string passengerId FK
+        string direction
+        string status
+        datetime requestedAt
+        datetime respondedAt
+    }
+    NEIGHBORHOOD ||--o{ PICKUP_POINT : contains
+    NEIGHBORHOOD {
+        string id PK
+        string name
+    }
+    PICKUP_POINT {
+        string id PK
+        string neighborhoodId FK
+        string label
+        string cep "opcional (US15)"
+        float lat
+        float lng
+        int order
+    }
+    NOTIFICATION {
+        string id PK
+        string userId FK
+        string type
+        string payload
+        boolean read
+        datetime createdAt
+    }
+    MAGIC_LINK {
+        string id PK
+        string email
+        string token
+        datetime expiresAt
+        datetime usedAt
+    }
+    RIDE_OFFER }|--|| NEIGHBORHOOD : belongs_to
+    RIDE_OFFER }|--|| PICKUP_POINT : departs_from
+    RIDE_REQUEST }|--|| USER : passenger
+```
+
 ## 🎨 Protótipo
 
 - 🖌️ **Figma:** [Munte App](https://www.figma.com/design/sGZhxiiZS7xKHRMMemq12L/Munte-App?node-id=0-1&t=QfF1ECKpvhtbrU5r-1)
@@ -47,19 +129,53 @@ Plataforma voluntária e sem custos para conectar alunos de graduação da UTFPR
 
 | Camada | Tecnologia |
 | --- | --- |
-| Frontend | Angular |
-| Framework CSS | Bootstrap |
+| Frontend | Angular (standalone, Signals, RxJS) |
+| Framework CSS | Tailwind CSS |
 | Dados | json-server (MVP, Entrega 2) → Supabase (Entrega 3) |
-| Testes e qualidade | Vitest, Playwright, ESLint, Prettier |
+| API pública | ViaCEP (endereço do ponto de encontro pelo CEP) |
+| Testes e qualidade | Vitest, ESLint, Prettier |
 
 ## 🌐 Em produção
 
-A partir da Entrega 2.
+A partir da Entrega 3.
 
 ## ▶️ Instruções de Execução
 
-A partir da Entrega 2.
+Pré-requisitos: [Node.js](https://nodejs.org/) 20 ou mais novo (com o npm) e o Git.
+
+```bash
+git clone https://github.com/gabrielbucz/munte_app.git
+cd munte_app
+git switch develop
+npm install          # instala as dependências do app (apps/web) e do json-server (apps/api)
+```
+
+Depois, em dois terminais, na raiz do projeto:
+
+```bash
+npm run api          # terminal 1: o json-server com os dados de apps/api/db.json, em http://localhost:3001
+npm start            # terminal 2: o app Angular, em http://localhost:4200
+```
+
+Para entrar no app: na tela **Entrar**, informe um e-mail `@alunos.utfpr.edu.br`. Como ainda não há envio de e-mail (a autenticação real chega na Entrega 3), o link de confirmação aparece na própria tela; é só tocar nele.
+
+Testes e qualidade, num terceiro terminal, também na raiz:
+
+```bash
+npm test             # a suíte do Vitest (roda uma vez e mostra o resultado)
+npm run lint         # o ESLint
+```
 
 ## 📱 Telas da Aplicação
 
-A partir da Entrega 2.
+| Buscar caronas (celular) | Nenhuma carona encontrada (celular) | Detalhes da oferta, com o endereço do ViaCEP (celular) | Gaveta de navegação (celular) |
+| --- | --- | --- | --- |
+| <img src="docs/telas/busca-celular.png" width="200" alt="Busca de caronas no celular, com os 3 pontos do bairro e os cartões"> | <img src="docs/telas/busca-vazia-celular.png" width="200" alt="Busca sem resultado, com os atalhos Ver a Ida e Limpar filtro"> | <img src="docs/telas/detalhe-celular.png" width="200" alt="Detalhes da oferta no celular, com a linha Endereço"> | <img src="docs/telas/gaveta-celular.png" width="200" alt="Gaveta de navegação aberta no celular"> |
+
+| Buscar caronas (desktop) | Detalhes da oferta (desktop) |
+| --- | --- |
+| <img src="docs/telas/busca-desktop.png" width="420" alt="Busca de caronas no desktop"> | <img src="docs/telas/detalhe-desktop.png" width="420" alt="Detalhes da oferta no desktop"> |
+
+| Oferecer carona (desktop) | Início (desktop) |
+| --- | --- |
+| <img src="docs/telas/nova-oferta-desktop.png" width="420" alt="Formulário de nova oferta no desktop"> | <img src="docs/telas/inicio-desktop.png" width="420" alt="Tela Início depois de entrar"> |
