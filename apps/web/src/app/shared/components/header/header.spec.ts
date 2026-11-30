@@ -64,6 +64,24 @@ describe('Header', () => {
     expect(daGaveta?.getAttribute('href')).toBe('/ofertas/nova');
   });
 
+  it('CA3 (US02): mostra o link "Buscar caronas" na barra superior e na gaveta, apontando para /caronas', async () => {
+    const { fixture, raiz } = await criarHeader();
+
+    const daBarra = Array.from(raiz.querySelectorAll<HTMLAnchorElement>('header nav a')).find(
+      (link) => link.textContent?.trim() === 'Buscar caronas',
+    );
+    expect(daBarra?.getAttribute('href')).toBe('/caronas');
+
+    botaoMenu(raiz).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const daGaveta = Array.from(gaveta(raiz)?.querySelectorAll<HTMLAnchorElement>('a') ?? []).find(
+      (link) => link.textContent?.trim() === 'Buscar caronas',
+    );
+    expect(daGaveta?.getAttribute('href')).toBe('/caronas');
+  });
+
   it('CA8: com a gaveta fechada, tocar no ☰ abre a gaveta e mostra o link "Entrar"', async () => {
     const { fixture, raiz } = await criarHeader();
 

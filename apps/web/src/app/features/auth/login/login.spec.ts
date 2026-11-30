@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
@@ -34,8 +35,11 @@ describe('Login (tela Entrar)', () => {
 
   async function abrirTelaEntrar(): Promise<{ harness: RouterTestingHarness; raiz: HTMLElement }> {
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/entrar', Login);
-    return { harness, raiz: harness.routeNativeElement as HTMLElement };
+    await harness.navigateByUrl('/entrar');
+    // A rota ativa é a casca (Shell); a tela Entrar fica no <main> dela.
+    const tela = harness.fixture.debugElement.query(By.directive(Login));
+    expect(tela, 'tela Entrar').toBeTruthy();
+    return { harness, raiz: tela.nativeElement as HTMLElement };
   }
 
   function digitarEmail(harness: RouterTestingHarness, raiz: HTMLElement, email: string): void {

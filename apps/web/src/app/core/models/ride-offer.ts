@@ -4,6 +4,12 @@ export type RideDirection = 'outbound' | 'return';
 
 export type RideOfferStatus = 'draft' | 'available' | 'full' | 'cancelled' | 'completed';
 
+// O filtro da busca do carona: um sentido e um bairro.
+export interface FiltroBusca {
+  direction: RideDirection;
+  neighborhoodId: string;
+}
+
 // Sem vehicleId: o veículo da oferta só entra com a US14.
 export interface RideOffer {
   id: string;

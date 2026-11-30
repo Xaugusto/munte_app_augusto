@@ -1,0 +1,44 @@
+<div class="flex flex-col gap-4">
+  <fieldset class="flex flex-col gap-2">
+    <legend class="text-sm font-semibold text-texto">Sentido</legend>
+    <div class="flex gap-4">
+      <label class="flex items-center gap-2 text-base text-texto">
+        <input
+          type="radio"
+          name="filtro-direction"
+          value="outbound"
+          [checked]="direction() === 'outbound'"
+          (change)="direction.set('outbound')"
+        />
+        Ida
+      </label>
+      <label class="flex items-center gap-2 text-base text-texto">
+        <input
+          type="radio"
+          name="filtro-direction"
+          value="return"
+          [checked]="direction() === 'return'"
+          (change)="direction.set('return')"
+        />
+        Volta
+      </label>
+    </div>
+  </fieldset>
+
+  <div class="flex flex-col gap-2">
+    <label for="filtro-neighborhoodId" class="text-sm font-semibold text-texto">Bairro</label>
+    <select
+      #bairro
+      id="filtro-neighborhoodId"
+      (change)="neighborhoodId.set(bairro.value)"
+      class="rounded-lg border border-borda bg-superficie px-3 py-2 text-base text-texto focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+    >
+      <option value="" disabled [selected]="neighborhoodId() === ''">Selecione</option>
+      @for (neighborhood of neighborhoods(); track neighborhood.id) {
+        <option [value]="neighborhood.id" [selected]="neighborhood.id === neighborhoodId()">
+          {{ neighborhood.name }}
+        </option>
+      }
+    </select>
+  </div>
+</div>
