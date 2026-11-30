@@ -44,6 +44,7 @@ export const routes: Routes = [
           import('./features/driver/ride-offer-detail/ride-offer-detail').then(
             (m) => m.RideOfferDetail,
           ),
+        canActivate: [authGuard],
       },
     ],
   },

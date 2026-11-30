@@ -44,7 +44,7 @@
   - Arquivos previstos: `core/services/auth.service.ts` + spec (com a saída de `confirmarLink`), `features/auth/auth-callback/auth-callback.{ts,html,spec.ts}`, `features/inicio/inicio.{ts,html,spec.ts}`, `app.routes.ts`
   - Fecha verde: `npm run test:ci` e `npm run build` em `apps/web`
 
-- [ ] **Tarefa 5 — fazer o guard aguardar a restauração e proteger as rotas**
+- [x] **Tarefa 5 — fazer o guard aguardar a restauração e proteger as rotas**
   - Cobre: CA3, CA5, CA8
   - Teste primeiro: `auth.guard.spec.ts` prova que o guard espera `restaurarSessao()`, libera com sessão e devolve `UrlTree` para `/entrar` sem sessão; teste com `RouterTestingHarness` prova que `inicio`, `ofertas/nova`, `caronas` e `ofertas/:id` redirecionam sem sessão. Falha antes porque o guard decide de forma síncrona e `ofertas/:id` é pública.
   - Arquivos previstos: `core/guards/auth.guard.ts` + spec, `app.routes.ts`, specs de busca/detalhe que passam a fornecer `AuthService` falso

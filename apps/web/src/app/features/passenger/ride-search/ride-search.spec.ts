@@ -93,6 +93,7 @@ function configurar(comSessao: boolean): void {
         useValue: {
           sessao: signal(comSessao ? { email: 'fulano@alunos.utfpr.edu.br' } : null),
           autenticado: signal(comSessao),
+          restaurarSessao: () => Promise.resolve(),
         },
       },
       { provide: NeighborhoodService, useValue: { listar } },

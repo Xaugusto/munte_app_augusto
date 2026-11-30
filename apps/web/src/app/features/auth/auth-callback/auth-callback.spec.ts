@@ -35,6 +35,7 @@ describe('AuthCallback (conclusão do acesso)', () => {
             confirmarAcesso,
             sessao,
             autenticado: computed(() => sessao() !== null),
+            restaurarSessao: () => Promise.resolve(),
           },
         },
       ],
