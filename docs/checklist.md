@@ -23,9 +23,11 @@
 - **Stack fixa:** **Angular 20+** — arquitetura **standalone** (sem NgModules),
   **Signals** para estado, sintaxe moderna (`@if`/`@for`/`@switch`/`@defer`,
   `input()`/`output()`/`model()`, `inject()`).
-- **Sem backend próprio — e em duas fases:** no MVP (Entrega 2) os dados vêm
-  de um **json-server** (API fake local); na Entrega 3 a aplicação troca para
-  um **BaaS** (ex.: Supabase, PocketBase) com autenticação (JWT) e CRUD reais.
+- **Sem backend próprio — duas frentes separadas:** no MVP (Entrega 2) os dados vêm
+  de um **json-server** (API fake local) e seguem nele até a Entrega 3, quando migram
+  para um **BaaS** (Supabase) com Postgres/Realtime. A **autenticação** entra na
+  Atividade 14 no Supabase Auth, por link de confirmação — sem senha e sem cadastro
+  manual — e não depende dessa migração de dados.
   A escolha do BaaS é da equipe, registrada no documento técnico — e a troca
   deve atingir **só os Services**: planeje a camada de dados para isso desde o
   início (é a regra "componente não fala com o servidor" valendo dinheiro).
@@ -81,14 +83,14 @@
 - [x] **ID16:** Configurar rotas dinâmicas utilizando a API funcional moderna (provideRouter) e habilitar a passagem automática de parâmetros ativando a função withComponentInputBinding().
 - [x] **ID17:** Passar e consumir dados entre telas capturando os parâmetros da rota (URL) diretamente através da função moderna Signal input() no componente de destino.
 - [x] **ID18:** Criar uma estrutura de navegação aninhada (rotas filhas) para representar hierarquias de layout.
-- [ ] **ID19:** Aplicar Functional Route Guards para controle de acesso (autenticação) e Resolvers para pré-carregamento de dados antes da transição da tela.
+- [ ] **ID19:** Aplicar Functional Route Guards para controle de acesso (autenticação) e Resolvers para pré-carregamento de dados antes da transição da tela. Na régua v1.6.0, o `authGuard` deve esperar a restauração da sessão pelo `supabase-js` antes de decidir.
 
 ## RA6 — Integração de APIs e Assincronismo (BaaS)
 
 - [x] **ID20:** Realizar requisições assíncronas (GET) a uma API pública.
-- [ ] **ID21:** Implementar o fluxo de Autenticação e Gerenciamento de Sessão (JWT) conectando a aplicação aos serviços de identidade do BaaS (ex: Supabase Auth).
-- [ ] **ID22:** Realizar o ciclo completo de operações CRUD (GET, POST, PUT, PATCH, DELETE) conectando a aplicação a um Backend-as-a-Service (ex: Supabase, PocketBase).
-- [ ] **ID23:** Implementar Functional Interceptors para injetar tokens de autenticação globalmente e tratar erros de forma centralizada.
+- [ ] **ID21:** Implementar o fluxo de Autenticação e Gerenciamento de Sessão com Supabase Auth: `signInWithOtp`, retorno pelo link, sessão no `AuthService`, só `@alunos.utfpr.edu.br` e link válido por 1 hora (sem senha e sem cadastro manual).
+- [ ] **ID22:** Realizar o ciclo completo de operações CRUD (GET, POST, PUT, PATCH, DELETE) conectando a aplicação a um Backend-as-a-Service (Supabase) na Entrega 3 — é a migração da fonte de dados, não a do login.
+- [ ] **ID23:** Implementar Functional Interceptors para tratar erros de forma centralizada e injetar o token só na API do app (`API_URL`), e apenas com sessão ativa — nunca no ViaCEP.
 - [x] **ID24:** Aplicar validações em Formulários Reativos, exibindo mensagens de erro claras e desabilitando o botão de submit com base na validade do formulário.
 - [x] **ID25:** Fazer a ponte entre o assincronismo e a reatividade utilizando toSignal() e toObservable(), integrando RxJS com o ecossistema de Signals.
 
@@ -114,7 +116,7 @@
 | --- | --- |
 | **E1 — Concepção e Planejamento** | Escopo da equipe sobre o tema do semestre, repositório com Gitflow, README com o checklist, Design System, framework CSS, protótipo navegável no Figma |
 | **E2 — Estrutura Funcional (MVP)** | Aplicação com a estrutura funcional mínima, consumindo dados do **json-server** |
-| **E3 — Aplicação Completa e Apresentação** | Dados e autenticação migrados para o **BaaS** (ex.: Supabase), app completo em produção (Vercel/Render) + **vídeo** apresentando inspiração, design system, protótipo e o projeto contra o checklist |
+| **E3 — Aplicação Completa e Apresentação** | Dados migrados para o **BaaS** (Supabase) — a autenticação tem régua própria desde a Atividade 14 —, app completo em produção (Vercel/Render) + **vídeo** apresentando inspiração, design system, protótipo e o projeto contra o checklist |
 
 > 📅 **As datas de entrega estão no Moodle.** Elas mudam a cada semestre, e
 > data em arquivo do repositório envelhece sem ninguém perceber — a do Moodle é

@@ -146,10 +146,12 @@
     escopo do PR é o escopo da spec, e é contra ela que o auditor final vai comparar o diff.</dd>
 
     <dt>Por que este projeto não tem backend próprio?</dt>
-    <dd>Porque o foco da disciplina é o front. Os dados vêm de um <strong>BaaS</strong>, que
-    entrega autenticação, banco e API prontos — na E2 pelo <code>json-server</code>, na E3 pelo
-    BaaS de verdade. A pasta <code>apps/api</code> existe vazia só para guardar lugar, caso um
-    dia exista uma API própria.</dd>
+    <dd>Porque o foco da disciplina é o front. Os dados do app vêm de um
+    <code>json-server</code> na E2 e migram para um <strong>BaaS</strong> na E3;
+    a autenticação é frente separada: o <code>docs/architecture.md</code> v1.6.0
+    define contas e sessão no <strong>Supabase Auth</strong>, por link de confirmação,
+    sem senha e sem cadastro manual. A pasta <code>apps/api</code> existe vazia só
+    para guardar lugar, caso um dia exista uma API própria.</dd>
 
     <dt>Posso usar o tutor na apresentação?</dt>
     <dd>Não. Ele existe justamente para você não precisar dele lá.</dd>
