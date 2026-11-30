@@ -32,7 +32,7 @@
   - Arquivos previstos: `core/services/auth.service.ts` + spec, `core/services/supabase-client.ts`, comentários `// TODO #48` no envio e `// TODO #49` na validação de domínio
   - Fecha verde: `npm run test:ci`, `npm run build` e `npm run lint` em `apps/web`
 
-- [ ] **Tarefa 3 — trocar a tela Entrar pelo link real**
+- [x] **Tarefa 3 — trocar a tela Entrar pelo link real**
   - Cobre: CA9, CA10
   - Teste primeiro: `login.spec.ts` prova que o quadro "E-mail simulado" e o link clicável desaparecem, que o sucesso mostra "Enviamos um link de confirmação para <e-mail>. Abra o e-mail para entrar.", que excesso de envios mostra a mensagem específica e mantém o e-mail, que falha de rede mostra "Tentar novamente" e que e-mail fora do domínio mostra "e-mail não permitido ou link inválido". Aqui `solicitarLink` passa a `Observable<void>`; `confirmarLink` segue disponível para o callback. Falha antes porque a tela ainda exibe o link gerado localmente.
   - Arquivos previstos: `features/auth/login/login.ts`, `login.html`, `login.spec.ts`, `core/services/auth.service.ts` + spec

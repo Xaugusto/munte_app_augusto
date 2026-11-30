@@ -42,7 +42,7 @@ export class AuthService {
   readonly sessao = this.sessaoAtual.asReadonly();
   readonly autenticado = computed(() => this.sessao() !== null);
 
-  solicitarLink(email: string): Observable<string> {
+  solicitarLink(email: string): Observable<void> {
     const emailNormalizado = email.trim().toLowerCase();
     // TODO #49: a restrição de domínio no Supabase depende de allowlist configurada no painel.
     if (!this.dominioPermitido(emailNormalizado)) {
@@ -72,7 +72,6 @@ export class AuthService {
         if (error) {
           throw this.traduzirErro(error);
         }
-        return `${urlDeRetorno}?token=${token}`;
       }),
     );
   }
