@@ -1,6 +1,6 @@
 export const environment = {
-    supabase: {
-        SUPABASE_URL: 'https://ubyrfreyxohilofkkcbz.supabase.co',
-        SUPABASE_ANON_KEY: 'sb_publishable_0YYtpsM1Vd5oPOeVe2ztkw_2KFyhivg',
-    },
+  supabase: {
+    url: 'https://ubyrfreyxohilofkkcbz.supabase.co',
+    publishableKey: 'sb_publishable_0YYtpsM1Vd5oPOeVe2ztkw_2KFyhivg',
+  },
 };

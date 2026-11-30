@@ -18,7 +18,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — instalar o client e preparar os environments**
+- [x] **Tarefa 1 — instalar o client e preparar os environments**
   - Cobre: base técnica para CA1, CA2, CA3, CA4, CA6, CA7 e CA11 (nenhum critério é provado isoladamente)
   - Teste primeiro: `supabase-client.spec.ts` prova que o factory lê `environment.supabase.url` e `environment.supabase.publishableKey`, que o provider pode ser substituído por um cliente falso sem chamar `createClient` e que nenhuma chave `sb_secret_` aparece. Falha antes porque a dependência, o provider e as propriedades renomeadas não existem.
   - Arquivos previstos: `apps/web/package.json`, `package-lock.json`, `apps/web/src/environments/environment.ts`, `environment.development.ts`, `apps/web/src/app/core/services/supabase-client.ts` + spec, `app.config.ts`
