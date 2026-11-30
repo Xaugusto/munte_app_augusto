@@ -5,6 +5,7 @@ import {
   AuthService,
   EmailNaoPermitidoError,
   FalhaAoConcluirAcessoError,
+  FalhaAoSairError,
   FalhaDeRedeError,
   LinkInvalidoError,
 } from './auth.service';
@@ -47,6 +48,7 @@ function configurar(): Contexto {
   cliente.onAuthStateChange.mockReturnValue({
     data: { subscription: { unsubscribe: vi.fn() } },
   });
+  cliente.signOut.mockResolvedValue({ data: null, error: null });
 
   TestBed.configureTestingModule({
     providers: [
@@ -292,6 +294,80 @@ describe('AuthService.confirmarAcesso com o client do Supabase', () => {
 
     expect(erro).toBeInstanceOf(LinkInvalidoError);
     expect(contexto.service.autenticado()).toBe(false);
+  });
+});
+
+describe('AuthService.sair com o client do Supabase', () => {
+  let contexto: Contexto;
+
+  beforeEach(() => {
+    localStorage.clear();
+    contexto = configurar();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('CA4: chama signOut() sem argumentos e conclui quando não há erro', async () => {
+    const resultado: unknown = await firstValueFrom(contexto.service.sair());
+
+    expect(resultado).toBeUndefined();
+    expect(contexto.cliente.signOut).toHaveBeenCalledOnce();
+    expect(contexto.cliente.signOut.mock.calls[0]).toEqual([]);
+  });
+
+  it('CA4: sucesso encerra a sessão local', async () => {
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: sessaoDoSupabase() },
+      error: null,
+    });
+    await contexto.service.restaurarSessao();
+    expect(contexto.service.autenticado()).toBe(true);
+
+    await firstValueFrom(contexto.service.sair());
+
+    expect(contexto.service.sessao()).toBeNull();
+    expect(contexto.service.autenticado()).toBe(false);
+    expect(contexto.service.accessToken()).toBeNull();
+  });
+
+  it('CA7: erro sem rede em { error } vira FalhaAoSairError e mantém a sessão', async () => {
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: sessaoDoSupabase() },
+      error: null,
+    });
+    await contexto.service.restaurarSessao();
+    contexto.cliente.signOut.mockResolvedValueOnce({
+      data: null,
+      error: new Error('sem rede'),
+    });
+
+    const erro = await firstValueFrom(contexto.service.sair()).catch(
+      (valor: unknown) => valor,
+    );
+
+    expect(erro).toBeInstanceOf(FalhaAoSairError);
+    expect((erro as Error).message).toBe(
+      'Não foi possível sair. Verifique sua conexão e tente novamente.',
+    );
+    expect(contexto.service.sessao()).toEqual({ email: EMAIL });
+    expect(contexto.service.autenticado()).toBe(true);
+    expect(contexto.service.accessToken()).toBe(TOKEN_DA_SESSAO);
+  });
+});
+
+describe('AuthService.sair sem o client do Supabase', () => {
+  it('CA7: sem client é falha de comunicação, nunca um sair bem-sucedido', async () => {
+    TestBed.configureTestingModule({});
+    const service = TestBed.inject(AuthService);
+
+    const erro = await firstValueFrom(service.sair()).catch((valor: unknown) => valor);
+
+    expect(erro).toBeInstanceOf(FalhaAoSairError);
+    expect((erro as Error).message).toBe(
+      'Não foi possível sair. Verifique sua conexão e tente novamente.',
+    );
   });
 });
 

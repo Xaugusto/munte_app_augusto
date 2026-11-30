@@ -45,6 +45,13 @@ export class FalhaAoConcluirAcessoError extends Error {
   }
 }
 
+export class FalhaAoSairError extends Error {
+  constructor() {
+    super('Não foi possível sair. Verifique sua conexão e tente novamente.');
+    this.name = 'FalhaAoSairError';
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly supabase = inject(SUPABASE_CLIENT, { optional: true });
@@ -120,6 +127,25 @@ export class AuthService {
           throw new FalhaAoConcluirAcessoError();
         }
         throw new LinkInvalidoError();
+      }),
+    );
+  }
+
+  sair(): Observable<void> {
+    if (!this.supabase) {
+      return throwError(() => new FalhaAoSairError());
+    }
+
+    const encerramento: Promise<{ error: unknown }> = this.supabase.auth
+      .signOut()
+      .then(({ error }) => ({ error }));
+
+    return from(encerramento).pipe(
+      map(({ error }) => {
+        if (error) {
+          throw new FalhaAoSairError();
+        }
+        this.publicarSessao(null);
       }),
     );
   }
