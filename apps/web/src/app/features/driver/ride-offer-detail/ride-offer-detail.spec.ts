@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { routes } from '../../../app.routes';
 import { PONTO_NA_FACULDADE } from '../../../core/config/api.config';
 import { Endereco } from '../../../core/models/endereco';
@@ -38,6 +38,14 @@ const ENDERECO: Endereco = {
   uf: 'PR',
 };
 
+const PONTO_COM_CEP: RideOfferDetalhada['pickupPoint'] = {
+  id: '2',
+  neighborhoodId: '1',
+  label: 'Igreja matriz',
+  order: 2,
+  cep: '80010010',
+};
+
 let buscarPorId: ReturnType<typeof vi.fn>;
 let buscarPorCep: ReturnType<typeof vi.fn>;
 
@@ -71,19 +79,7 @@ describe('RideOfferDetail (tela da oferta)', () => {
   });
 
   it('US15 CA1: ponto com CEP mostra a linha "Endereço", consultada pelo CEP, logo abaixo de "Ponto"', async () => {
-    buscarPorId.mockReturnValue(
-      of(
-        oferta({
-          pickupPoint: {
-            id: '2',
-            neighborhoodId: '1',
-            label: 'Igreja matriz',
-            order: 2,
-            cep: '80010010',
-          },
-        }),
-      ),
-    );
+    buscarPorId.mockReturnValue(of(oferta({ pickupPoint: PONTO_COM_CEP })));
 
     const raiz = await abrir('/ofertas/7');
 
@@ -96,6 +92,31 @@ describe('RideOfferDetail (tela da oferta)', () => {
       linhaDoPonto?.nextElementSibling?.querySelector('dt')?.textContent?.trim(),
       'linha logo abaixo de "Ponto"',
     ).toBe('Endereço');
+  });
+
+  it('US15 CA2: ViaCEP fora do ar mostra "Endereço indisponível." e o restante dos detalhes continua na tela', async () => {
+    buscarPorId.mockReturnValue(of(oferta({ pickupPoint: PONTO_COM_CEP })));
+    buscarPorCep.mockReturnValue(throwError(() => new Error('falha de rede')));
+
+    const raiz = await abrir('/ofertas/7');
+
+    expect(valorDe(raiz, 'Endereço')).toBe('Endereço indisponível.');
+    expect(valorDe(raiz, 'Sentido')).toBe('Ida');
+    expect(valorDe(raiz, 'Ponto')).toBe('Igreja matriz');
+    expect(valorDe(raiz, 'Horário')).toBe('01/12 às 07:30');
+    expect(valorDe(raiz, 'Vagas')).toBe('3');
+    expect(valorDe(raiz, 'Observações')).toBe('Espero 5 minutos');
+  });
+
+  it('US15 CA3: CEP que o ViaCEP não conhece mostra "Endereço indisponível." e o restante dos detalhes continua na tela', async () => {
+    buscarPorId.mockReturnValue(of(oferta({ pickupPoint: PONTO_COM_CEP })));
+    buscarPorCep.mockReturnValue(of(null));
+
+    const raiz = await abrir('/ofertas/7');
+
+    expect(valorDe(raiz, 'Endereço')).toBe('Endereço indisponível.');
+    expect(valorDe(raiz, 'Ponto')).toBe('Igreja matriz');
+    expect(valorDe(raiz, 'Vagas')).toBe('3');
   });
 
   it('CA2: /ofertas/<id> busca a oferta do endereço e mostra sentido, bairro, ponto, horário, vagas e observações', async () => {

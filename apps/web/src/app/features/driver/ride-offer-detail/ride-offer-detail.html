@@ -18,14 +18,17 @@
         <dt class="text-sm font-semibold text-texto-suave">Ponto</dt>
         <dd class="text-base text-texto">{{ ponto }}</dd>
       </div>
-      @if (endereco(); as endereco) {
+      @if (endereco(); as consulta) {
         <div class="flex flex-col gap-1">
           <dt class="text-sm font-semibold text-texto-suave">Endereço</dt>
           <dd class="text-base text-texto">
-            @switch (endereco.estado) {
+            @switch (consulta.estado) {
               @case ('ok') {
-                {{ endereco.endereco.logradouro }} — {{ endereco.endereco.bairro }},
-                {{ endereco.endereco.localidade }}/{{ endereco.endereco.uf }}
+                {{ consulta.endereco.logradouro }} — {{ consulta.endereco.bairro }},
+                {{ consulta.endereco.localidade }}/{{ consulta.endereco.uf }}
+              }
+              @case ('indisponivel') {
+                Endereço indisponível.
               }
             }
           </dd>

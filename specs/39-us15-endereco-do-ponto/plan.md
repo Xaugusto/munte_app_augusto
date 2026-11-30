@@ -40,7 +40,7 @@
     - Falha antes porque não há service nem linha de endereço.
   - Arquivos previstos: `core/models/{endereco.ts,neighborhood.ts}`, `core/config/api.config.ts`, `core/services/endereco.service.{ts,spec.ts}`, `features/driver/ride-offer-detail/ride-offer-detail.{ts,html,spec.ts}`, `apps/api/db.json`
 
-- [ ] **Tarefa 2 — avisar "Endereço indisponível." quando o ViaCEP falha ou não conhece o CEP**
+- [x] **Tarefa 2 — avisar "Endereço indisponível." quando o ViaCEP falha ou não conhece o CEP**
   - Cobre: CA2, CA3
   - Teste primeiro:
     - `endereco.service.spec.ts` prova que `{ "erro": "true" }` vira `null`, e que a falha do servidor chega como erro.

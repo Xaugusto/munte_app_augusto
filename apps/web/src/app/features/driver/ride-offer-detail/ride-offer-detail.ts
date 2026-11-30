@@ -2,14 +2,14 @@ import { DatePipe } from '@angular/common';
 import { Component, inject, input } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Observable, filter, map, switchMap } from 'rxjs';
+import { Observable, catchError, filter, map, of, switchMap } from 'rxjs';
 import { PONTO_NA_FACULDADE } from '../../../core/config/api.config';
 import { Endereco } from '../../../core/models/endereco';
 import { RideOfferDetalhada } from '../../../core/models/ride-offer';
 import { EnderecoService } from '../../../core/services/endereco.service';
 import { RideOfferService } from '../../../core/services/ride-offer.service';
 
-type EstadoDoEndereco = { estado: 'ok'; endereco: Endereco };
+type EstadoDoEndereco = { estado: 'ok'; endereco: Endereco } | { estado: 'indisponivel' };
 
 @Component({
   selector: 'app-ride-offer-detail',
@@ -40,9 +40,14 @@ export class RideOfferDetail {
 
   protected readonly pontoNaFaculdade = PONTO_NA_FACULDADE;
 
+  // CEP que o ViaCEP não conhece (null) e qualquer falha da consulta dão o mesmo aviso. O
+  // catchError fica neste fluxo interno: a falha vira estado, sem derrubar o signal nem a tela.
   private enderecoDoPonto(oferta: RideOfferDetalhada): Observable<EstadoDoEndereco> {
-    return this.enderecoService
-      .buscarPorCep(oferta.pickupPoint.cep ?? '')
-      .pipe(map((endereco): EstadoDoEndereco => ({ estado: 'ok', endereco })));
+    return this.enderecoService.buscarPorCep(oferta.pickupPoint.cep ?? '').pipe(
+      map((endereco): EstadoDoEndereco =>
+        endereco ? { estado: 'ok', endereco } : { estado: 'indisponivel' },
+      ),
+      catchError(() => of<EstadoDoEndereco>({ estado: 'indisponivel' })),
+    );
   }
 }

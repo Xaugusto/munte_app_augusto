@@ -49,4 +49,22 @@ describe('EnderecoService.buscarPorCep', () => {
       uf: 'PR',
     });
   });
+
+  it('CA3: CEP que o ViaCEP não conhece ({ "erro": "true" }) vira null', async () => {
+    const resultado = firstValueFrom(service.buscarPorCep('99999999'));
+
+    http.expectOne('https://viacep.com.br/ws/99999999/json/').flush({ erro: 'true' });
+
+    expect(await resultado).toBeNull();
+  });
+
+  it('CA2: falha do servidor chega a quem consulta como erro', async () => {
+    const resultado = firstValueFrom(service.buscarPorCep('80010010'));
+
+    http
+      .expectOne('https://viacep.com.br/ws/80010010/json/')
+      .flush('fora do ar', { status: 503, statusText: 'Service Unavailable' });
+
+    await expect(resultado).rejects.toMatchObject({ status: 503 });
+  });
 });
