@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { routes } from '../../../app.routes';
 import { PONTO_NA_FACULDADE } from '../../../core/config/api.config';
+import { Endereco } from '../../../core/models/endereco';
 import { RideOfferDetalhada } from '../../../core/models/ride-offer';
+import { EnderecoService } from '../../../core/services/endereco.service';
 import { RideOfferService } from '../../../core/services/ride-offer.service';
 
 // Horário montado em hora local para o texto formatado não depender do fuso da máquina.
@@ -29,14 +31,34 @@ function oferta(mudancas: Partial<RideOfferDetalhada> = {}): RideOfferDetalhada 
   };
 }
 
-let buscarPorId: ReturnType<typeof vi.fn>;
+const ENDERECO: Endereco = {
+  logradouro: 'Rua Marechal Deodoro',
+  bairro: 'Centro',
+  localidade: 'Curitiba',
+  uf: 'PR',
+};
 
-async function abrir(url: string): Promise<HTMLElement> {
+const PONTO_COM_CEP: RideOfferDetalhada['pickupPoint'] = {
+  id: '2',
+  neighborhoodId: '1',
+  label: 'Igreja matriz',
+  order: 2,
+  cep: '80010010',
+};
+
+let buscarPorId: ReturnType<typeof vi.fn>;
+let buscarPorCep: ReturnType<typeof vi.fn>;
+
+async function abrirNoHarness(url: string): Promise<RouterTestingHarness> {
   const harness = await RouterTestingHarness.create();
   await harness.navigateByUrl(url);
   await harness.fixture.whenStable();
   harness.detectChanges();
-  return harness.routeNativeElement as HTMLElement;
+  return harness;
+}
+
+async function abrir(url: string): Promise<HTMLElement> {
+  return (await abrirNoHarness(url)).routeNativeElement as HTMLElement;
 }
 
 // Valor do <dd> que acompanha o <dt> com o rótulo dado.
@@ -50,12 +72,93 @@ function valorDe(raiz: HTMLElement, rotulo: string): string | undefined {
 describe('RideOfferDetail (tela da oferta)', () => {
   beforeEach(() => {
     buscarPorId = vi.fn(() => of(oferta()));
+    buscarPorCep = vi.fn(() => of(ENDERECO));
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
         { provide: RideOfferService, useValue: { buscarPorId } },
+        { provide: EnderecoService, useValue: { buscarPorCep } },
       ],
     });
+  });
+
+  it('US15 CA1: ponto com CEP mostra a linha "Endereço", consultada pelo CEP, logo abaixo de "Ponto"', async () => {
+    buscarPorId.mockReturnValue(of(oferta({ pickupPoint: PONTO_COM_CEP })));
+
+    const raiz = await abrir('/ofertas/7');
+
+    expect(buscarPorCep).toHaveBeenCalledWith('80010010');
+    expect(valorDe(raiz, 'Endereço')).toBe('Rua Marechal Deodoro — Centro, Curitiba/PR');
+    const linhaDoPonto = Array.from(raiz.querySelectorAll('dt')).find(
+      (dt) => dt.textContent?.trim() === 'Ponto',
+    )?.parentElement;
+    expect(
+      linhaDoPonto?.nextElementSibling?.querySelector('dt')?.textContent?.trim(),
+      'linha logo abaixo de "Ponto"',
+    ).toBe('Endereço');
+  });
+
+  it('US15 CA2: ViaCEP fora do ar mostra "Endereço indisponível." e o restante dos detalhes continua na tela', async () => {
+    buscarPorId.mockReturnValue(of(oferta({ pickupPoint: PONTO_COM_CEP })));
+    buscarPorCep.mockReturnValue(throwError(() => new Error('falha de rede')));
+
+    const raiz = await abrir('/ofertas/7');
+
+    expect(valorDe(raiz, 'Endereço')).toBe('Endereço indisponível.');
+    expect(valorDe(raiz, 'Sentido')).toBe('Ida');
+    expect(valorDe(raiz, 'Ponto')).toBe('Igreja matriz');
+    expect(valorDe(raiz, 'Horário')).toBe('01/12 às 07:30');
+    expect(valorDe(raiz, 'Vagas')).toBe('3');
+    expect(valorDe(raiz, 'Observações')).toBe('Espero 5 minutos');
+  });
+
+  it('US15 CA3: CEP que o ViaCEP não conhece mostra "Endereço indisponível." e o restante dos detalhes continua na tela', async () => {
+    buscarPorId.mockReturnValue(of(oferta({ pickupPoint: PONTO_COM_CEP })));
+    buscarPorCep.mockReturnValue(of(null));
+
+    const raiz = await abrir('/ofertas/7');
+
+    expect(valorDe(raiz, 'Endereço')).toBe('Endereço indisponível.');
+    expect(valorDe(raiz, 'Ponto')).toBe('Igreja matriz');
+    expect(valorDe(raiz, 'Vagas')).toBe('3');
+  });
+
+  it('US15 CA4: com a consulta ao ViaCEP pendente, mostra "Carregando endereço…" e o restante dos detalhes já aparece', async () => {
+    buscarPorId.mockReturnValue(of(oferta({ pickupPoint: PONTO_COM_CEP })));
+    buscarPorCep.mockReturnValue(new Subject<Endereco | null>());
+
+    const raiz = await abrir('/ofertas/7');
+
+    expect(valorDe(raiz, 'Endereço')).toBe('Carregando endereço…');
+    expect(valorDe(raiz, 'Sentido')).toBe('Ida');
+    expect(valorDe(raiz, 'Ponto')).toBe('Igreja matriz');
+    expect(valorDe(raiz, 'Horário')).toBe('01/12 às 07:30');
+    expect(valorDe(raiz, 'Vagas')).toBe('3');
+    expect(valorDe(raiz, 'Observações')).toBe('Espero 5 minutos');
+  });
+
+  it('US15 CA4: quando a resposta do ViaCEP chega, "Carregando endereço…" dá lugar ao endereço', async () => {
+    const consulta = new Subject<Endereco | null>();
+    buscarPorId.mockReturnValue(of(oferta({ pickupPoint: PONTO_COM_CEP })));
+    buscarPorCep.mockReturnValue(consulta);
+
+    const harness = await abrirNoHarness('/ofertas/7');
+    const raiz = harness.routeNativeElement as HTMLElement;
+    expect(valorDe(raiz, 'Endereço')).toBe('Carregando endereço…');
+
+    consulta.next(ENDERECO);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(valorDe(raiz, 'Endereço')).toBe('Rua Marechal Deodoro — Centro, Curitiba/PR');
+  });
+
+  it('US15 CA5: ponto sem CEP não mostra a linha "Endereço" e não consulta o ViaCEP', async () => {
+    const raiz = await abrir('/ofertas/7');
+
+    expect(valorDe(raiz, 'Ponto')).toBe('Igreja matriz');
+    expect(valorDe(raiz, 'Endereço')).toBeUndefined();
+    expect(buscarPorCep).not.toHaveBeenCalled();
   });
 
   it('CA2: /ofertas/<id> busca a oferta do endereço e mostra sentido, bairro, ponto, horário, vagas e observações', async () => {

@@ -212,12 +212,23 @@ Contador de viagens voluntárias e estimativa de impacto no campus. Cabeçalho r
 
 **Regras relacionadas:** RN03, RN15
 
+### US15 — endereço do ponto de encontro · `Must Have` · `S` · Status: `Live`
+
+**Como** passageiro da comunidade UTFPR, **eu quero** ver o endereço do ponto de encontro nos detalhes da oferta **para que** eu saiba em que rua encontrar o motorista sem precisar perguntar.
+
+**Critérios de aceite:**
+
+- [x] **Dado** oferta cujo ponto de encontro tem CEP cadastrado, **quando** abro os detalhes, **então** vejo o endereço do ponto (rua, bairro, cidade/UF), consultado no ViaCEP.
+- [x] **Dado** que o ViaCEP não responde, **quando** abro os detalhes, **então** vejo "Endereço indisponível." no lugar do endereço, e o restante dos detalhes continua visível.
+
+**Regras relacionadas:** RN01, RN02
+
 ## 🛡️ 5. Regras de Negócio (Constraints)
 
 | ID | Regra | Stories |
 | :-- | :---- | :------ |
-| RN01 | Ponto na faculdade sempre o mesmo; no bairro vale 1 dos 3 pontos fixos; sem ponto personalizado, sem GPS | US01, US02 |
-| RN02 | 23 bairros com 3 pontos fixos cada | US02 |
+| RN01 | Ponto na faculdade sempre o mesmo; no bairro vale 1 dos 3 pontos fixos; sem ponto personalizado, sem GPS | US01, US02, US15 |
+| RN02 | 23 bairros com 3 pontos fixos cada | US02, US15 |
 | RN03 | Motorista informa só ida, só volta, ambos ou depois; cada trajeto com ponto/horário/vagas; pergunta do outro (mesmo/outro/depois); perfil auto | US01, US14 |
 | RN04 | Carona filtra por bairro/horário e vê motoristas por ponto/horário | US02 |
 | RN05 | Solicitação unificada se mesmo ponto, separada se distintos; sem duplicada, sem horário sobreposto, sem solicitar a própria | US03 |
@@ -271,6 +282,8 @@ Detalhe de implementação (Service Workers, tempos, canais) fica para o `archit
 | 2026-11-23 | 1.4.0 | Divisão da US01 (#33): US01 fica com a oferta de um trecho (ponto, horário futuro, vagas, observações, descarte); ida e volta, "Repetir oferta habitual", pré-preenchimento por turno e bloqueio sem veículo vão para a nova US14 (`Draft`). RN03 passa a US01 e US14; RN15 passa à US14. US12 corrigida de `Done` para `Live`. |
 | 2026-11-25 | 1.4.1 | US01 implementada (Issue #3): status `Live` e critérios de aceite marcados. |
 | 2026-11-29 | 1.4.2 | US02 implementada (Issue #4): status `Live` e critérios de aceite marcados. |
+| 2026-11-29 | 1.5.0 | Nova US15 (#39): endereço do ponto de encontro nos detalhes da oferta, consultado no ViaCEP pelo CEP do ponto (ID20). |
+| 2026-11-29 | 1.5.1 | US15 implementada (Issue #39): status `Live` e critérios de aceite marcados; RN01 e RN02 passam a citar a US15. |
 
 ---
 
