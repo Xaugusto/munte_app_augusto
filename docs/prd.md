@@ -257,7 +257,7 @@ Contador de viagens voluntárias e estimativa de impacto no campus. Cabeçalho r
 | RN11 | Vaga ≥1, horário futuro, ponto/horário obrigatórios; abandono descarta sem registrar | US01 |
 | RN12 | Sem alterar horário/ponto/rota com confirmado sem revalidar; sem aprovar após partida; sem apagar histórico | US04 |
 | RN13 | Sem avaliar antes do encerramento; desistência tardia registrada para reputação; oferecer exige veículo + papel motorista | US05 |
-| RN14 | Autenticação por e-mail institucional; validação por link de confirmação; sem cadastro manual e sem senha local; conta criada no primeiro acesso pelo link e reutilizada nos seguintes; sessão mantida ao recarregar e encerrada ao sair; só vínculo ativo entra | US12, US13, US16 |
+| RN14 | Autenticação por e-mail institucional; validação por link de confirmação; sem cadastro manual e sem senha local; conta ativada no primeiro acesso pelo link válido e reutilizada nos seguintes; sessão mantida ao recarregar e encerrada ao sair; só vínculo ativo entra | US12, US13, US16 |
 | RN15 | O sistema memoriza última rota do motorista por turno (matutino/noturno) e oferece "Repetir oferta habitual" com 1 clique + pré-preenchimento automático no formulário; motorista sem veículo homologado é bloqueado antes do Passo 1 com redirecionamento para cadastro | US14 |
 
 ---
@@ -301,7 +301,7 @@ Detalhe de implementação (Service Workers, tempos, canais) fica para o `archit
 | 2026-11-29 | 1.4.2 | US02 implementada (Issue #4): status `Live` e critérios de aceite marcados. |
 | 2026-11-29 | 1.5.0 | Nova US15 (#39): endereço do ponto de encontro nos detalhes da oferta, consultado no ViaCEP pelo CEP do ponto (ID20). |
 | 2026-11-29 | 1.5.1 | US15 implementada (Issue #39): status `Live` e critérios de aceite marcados; RN01 e RN02 passam a citar a US15. |
-| 2026-11-30 | 1.6.0 | Nova US16 (entrar e criar conta): primeiro acesso pelo link cria a conta; acessos seguintes reutilizam; sessão sobrevive ao recarregamento; "Sair" encerra; telas que pedem conta levam à tela de entrar; erros em português; abandono antes do link não libera acesso. RN14 passa a citar a US16. |
+| 2026-11-30 | 1.6.0 | Nova US16 (entrar e criar conta): primeiro acesso pelo link válido ativa a conta; acessos seguintes reutilizam; sessão sobrevive ao recarregamento; "Sair" encerra; telas que pedem conta levam à tela de entrar; erros em português; abandono antes do link não libera acesso. RN14 passa a citar a US16. |
 
 ---
 
