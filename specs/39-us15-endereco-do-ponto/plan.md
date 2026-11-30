@@ -9,8 +9,7 @@
 - `EnderecoService` (`core/services/endereco.service.ts`, `providedIn: 'root'`) expõe `buscarPorCep(cep): Observable<Endereco | null>`:
   - faz `GET ${VIACEP_URL}/<cep>/json/` com o `HttpClient` (ID20);
   - quando o CEP não existe, o ViaCEP responde `{ "erro": "true" }`, e o service devolve `null` (CA3);
-  - quando o servidor não responde (status 0), o erro vira `FalhaDeRedeError` pelo operador `converterFalhaDeRede()` da US02 (CA2);
-  - os outros erros seguem como estão.
+  - os erros de rede ou HTTP seguem como estão: pelo CA2, qualquer falha dá o mesmo aviso, então a tela não precisa distinguir a falha de rede (o operador `converterFalhaDeRede()` é da US02 e ainda não está na `develop`; ajuste feito depois da Tarefa 1).
 
   A tela não conhece a URL nem o formato do ViaCEP (Data Layer Rule).
 
@@ -44,7 +43,7 @@
 - [ ] **Tarefa 2 — avisar "Endereço indisponível." quando o ViaCEP falha ou não conhece o CEP**
   - Cobre: CA2, CA3
   - Teste primeiro:
-    - `endereco.service.spec.ts` prova duas coisas: que `{ "erro": "true" }` vira `null`, e que status 0 vira `FalhaDeRedeError`.
+    - `endereco.service.spec.ts` prova que `{ "erro": "true" }` vira `null`, e que a falha do servidor chega como erro.
     - `ride-offer-detail.spec.ts` prova que, com o service falhando ou devolvendo `null`, aparece "Endereço indisponível." e o restante dos detalhes continua na tela.
     - Falha antes porque a falha não é tratada.
   - Arquivos previstos: `core/services/endereco.service.{ts,spec.ts}`, `features/driver/ride-offer-detail/ride-offer-detail.{ts,html,spec.ts}`
