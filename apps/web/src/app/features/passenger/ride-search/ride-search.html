@@ -26,7 +26,11 @@
       </div>
     </div>
   } @else if (neighborhoodId()) {
-    @if (semResultado()) {
+    @if (carregando()) {
+      <!-- A espera pelo servidor (CA9), fora do @defer: o @loading dele é a espera pelo código do
+      cartão, e não pela resposta. -->
+      <p role="status" class="text-base text-texto-suave">Carregando caronas…</p>
+    } @else if (semResultado()) {
       <!-- Fora do @defer: o aviso não usa o cartão, e não espera o código dele chegar. -->
       <div class="flex flex-col gap-3">
         <p class="text-base text-texto">Nenhuma carona encontrada</p>

@@ -780,5 +780,82 @@ describe('RideSearch (tela da busca)', () => {
         expect(texto(raiz)).toContain('Nenhuma carona encontrada');
       });
     });
+
+    describe('CA9: enquanto o servidor não responde, avisa "Carregando caronas…"', () => {
+      const CARREGANDO = 'Carregando caronas…';
+
+      // A próxima busca fica pendente até o teste entregar a resposta (responder).
+      function buscaPendente(): Subject<RideOffer[]> {
+        const resposta$ = new Subject<RideOffer[]>();
+        buscar.mockReturnValue(resposta$);
+        return resposta$;
+      }
+
+      async function responder(resposta$: Subject<RideOffer[]>, ofertas: RideOffer[]) {
+        resposta$.next(ofertas);
+        resposta$.complete();
+        await atualizar();
+      }
+
+      it('com a busca pendente aparece o aviso, e não "Nenhuma carona encontrada" nem o resultado; quando a resposta chega, o aviso some', async () => {
+        const resposta$ = buscaPendente();
+
+        await escolherBairro('Centro');
+
+        expect(buscar).toHaveBeenLastCalledWith({ direction: 'outbound', neighborhoodId: '1' });
+        expect(texto(raiz)).toContain(CARREGANDO);
+        expect(texto(raiz)).not.toContain('Nenhuma carona encontrada');
+        expect(texto(raiz)).not.toContain('Escolha um bairro para ver as caronas.');
+        expect(raiz.querySelectorAll('section[aria-labelledby]')).toHaveLength(0);
+        // O aviso é da espera pelo servidor, e não do @defer que espera o código do cartão.
+        expect(await harness.fixture.getDeferBlocks(), 'blocos @defer').toHaveLength(0);
+
+        await responder(resposta$, OFERTAS_DO_CENTRO);
+        await carregarResultado();
+
+        expect(texto(raiz)).not.toContain(CARREGANDO);
+        expect(raiz.querySelectorAll('app-ride-offer-card')).toHaveLength(4);
+      });
+
+      it('com "Nenhuma carona encontrada" na tela, trocar o filtro mostra o aviso no lugar dela até a nova resposta chegar', async () => {
+        await escolherBairro('Centro');
+        await carregarResultado();
+        expect(texto(raiz)).toContain('Nenhuma carona encontrada');
+        const resposta$ = buscaPendente();
+
+        await escolherSentido('Volta');
+
+        expect(buscar).toHaveBeenLastCalledWith({ direction: 'return', neighborhoodId: '1' });
+        expect(texto(raiz)).toContain(CARREGANDO);
+        expect(texto(raiz)).not.toContain('Nenhuma carona encontrada');
+        expect(botao('Ver a Ida')).toBeUndefined();
+        expect(botao('Limpar filtro')).toBeUndefined();
+
+        await responder(resposta$, []);
+
+        expect(texto(raiz)).not.toContain(CARREGANDO);
+        expect(texto(raiz)).toContain('Nenhuma carona encontrada');
+        expect(botao('Ver a Ida')?.type).toBe('button');
+      });
+
+      it('"Tentar novamente" também passa pela espera: o aviso de falha dá lugar ao "Carregando caronas…" até a resposta chegar', async () => {
+        buscar.mockReturnValue(semResposta());
+        await escolherBairro('Centro');
+        expect(texto(raiz)).toContain(AVISO_DE_FALHA);
+        const resposta$ = buscaPendente();
+
+        await tocar('Tentar novamente');
+
+        expect(texto(raiz)).toContain(CARREGANDO);
+        expect(texto(raiz)).not.toContain(AVISO_DE_FALHA);
+        expect(texto(raiz)).not.toContain('Nenhuma carona encontrada');
+
+        await responder(resposta$, OFERTAS_DO_CENTRO);
+        await carregarResultado();
+
+        expect(texto(raiz)).not.toContain(CARREGANDO);
+        expect(raiz.querySelectorAll('app-ride-offer-card')).toHaveLength(4);
+      });
+    });
   });
 });

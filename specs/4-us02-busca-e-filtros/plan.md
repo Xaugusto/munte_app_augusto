@@ -94,7 +94,7 @@
     - Falha antes porque a falha não é tratada.
   - Arquivos previstos: `core/services/falha-de-rede.{ts,spec.ts}`, `core/services/ride-offer.service.{ts,spec.ts}`, `core/services/neighborhood.service.{ts,spec.ts}`, `features/passenger/ride-search/ride-search.{ts,html,spec.ts}`
 
-- [ ] **Tarefa 9 — mostrar "Carregando caronas…" enquanto o servidor não responde**
+- [x] **Tarefa 9 — mostrar "Carregando caronas…" enquanto o servidor não responde**
   - Cobre: CA9
   - Teste primeiro: `ride-search.spec.ts` prova que, com a busca pendente (um `Subject` que ainda não emitiu), aparece "Carregando caronas…" e não aparece "Nenhuma carona encontrada"; e que, quando a resposta chega, o aviso some. Falha antes porque a espera não tem estado próprio.
   - Arquivos previstos: `features/passenger/ride-search/ride-search.{ts,html,spec.ts}`

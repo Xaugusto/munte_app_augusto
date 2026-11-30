@@ -16,6 +16,7 @@ import {
   filter,
   map,
   of,
+  startWith,
   switchMap,
   throwError,
 } from 'rxjs';
@@ -28,10 +29,13 @@ import { RideOfferService } from '../../../core/services/ride-offer.service';
 import { RideOfferCard } from '../ride-offer-card/ride-offer-card';
 import { RideSearchFilter } from '../ride-search-filter/ride-search-filter';
 
-// O que a busca tem para mostrar: nada ainda (sem bairro), as ofertas do filtro ou o aviso de que
-// o servidor não respondeu (CA8).
+// O que a busca tem para mostrar: nada ainda (sem bairro), a espera pela resposta do servidor
+// (CA9), as ofertas do filtro ou o aviso de que o servidor não respondeu (CA8).
 type ResultadoBusca =
-  { estado: 'sem-bairro' } | { estado: 'ok'; ofertas: RideOffer[] } | { estado: 'erro' };
+  | { estado: 'sem-bairro' }
+  | { estado: 'carregando' }
+  | { estado: 'ok'; ofertas: RideOffer[] }
+  | { estado: 'erro' };
 
 // O estado inicial do CA4: "Ida" marcado e nenhum bairro escolhido.
 const FILTRO_INICIAL: FiltroBusca = { direction: 'outbound', neighborhoodId: '' };
@@ -159,6 +163,9 @@ export class RideSearch {
       }));
   });
 
+  // A busca está esperando a resposta do servidor (CA9): o resultado anterior já não vale.
+  protected readonly carregando = computed(() => this.resultado().estado === 'carregando');
+
   // O bairro não tem nenhuma oferta no sentido escolhido: no lugar dos 3 pontos, só o aviso
   // com os atalhos (CA2).
   protected readonly semResultado = computed(() => {
@@ -217,10 +224,13 @@ export class RideSearch {
     if (!filtro.neighborhoodId) {
       return of({ estado: 'sem-bairro' });
     }
-    // O tratamento da falha fica aqui dentro, para o switchMap seguir buscando depois dela.
+    // O tratamento da falha fica aqui dentro, para o switchMap seguir buscando depois dela. Cada
+    // busca começa pela espera (CA9): até a resposta chegar, a tela não mostra o resultado de um
+    // filtro anterior.
     return this.rideOfferService.buscar(filtro).pipe(
       map((ofertas): ResultadoBusca => ({ estado: 'ok', ofertas })),
       avisarFalhaDeRede<ResultadoBusca, ResultadoBusca>({ estado: 'erro' }),
+      startWith<ResultadoBusca>({ estado: 'carregando' }),
     );
   }
 }
