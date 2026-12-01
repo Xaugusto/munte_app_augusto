@@ -2,6 +2,7 @@ import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { AuthRetryableFetchError, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { of, throwError } from 'rxjs';
 import { routes } from '../../../app.routes';
 import {
@@ -10,11 +11,25 @@ import {
   LinkInvalidoError,
   Sessao,
 } from '../../../core/services/auth.service';
+import { SUPABASE_CLIENT } from '../../../core/services/supabase-client';
+import { AuthCallback } from './auth-callback';
 
 const EMAIL = 'fulano@alunos.utfpr.edu.br';
+const TOKEN_DA_SESSAO = 'token-da-sessao';
 const MENSAGEM_DE_FALHA =
   'Não foi possível concluir seu acesso. Verifique sua conexão e tente novamente.';
 const MENSAGEM_DE_BLOQUEIO = 'e-mail não permitido ou link inválido';
+const PARAMETROS_DO_LINK = {
+  access_token: 'access-token-do-link',
+  refresh_token: 'refresh-token-do-link',
+};
+
+function sessaoDoSupabase(): Session {
+  return {
+    access_token: TOKEN_DA_SESSAO,
+    user: { email: EMAIL },
+  } as unknown as Session;
+}
 
 describe('AuthCallback (conclusão do acesso)', () => {
   let confirmarAcesso: ReturnType<typeof vi.fn>;
@@ -121,5 +136,88 @@ describe('AuthCallback (conclusão do acesso)', () => {
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/entrar');
+  });
+});
+
+describe('AuthCallback (retentativa real do link)', () => {
+  let setSession: ReturnType<typeof vi.fn>;
+  let navigateByUrl: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    const hash = new URLSearchParams({
+      ...PARAMETROS_DO_LINK,
+      token_type: 'bearer',
+      type: 'magiclink',
+    }).toString();
+    window.history.replaceState(null, '', `/auth/callback#${hash}`);
+
+    let sessaoAtual: Session | null = null;
+    const sessao = sessaoDoSupabase();
+    const cliente = {
+      signInWithOtp: vi.fn(),
+      getSession: vi.fn(async () => ({ data: { session: sessaoAtual }, error: null })),
+      onAuthStateChange: vi.fn(() => ({
+        data: { subscription: { unsubscribe: vi.fn() } },
+      })),
+      setSession: vi.fn(),
+      signOut: vi.fn(),
+    };
+    setSession = cliente.setSession;
+    setSession
+      .mockResolvedValueOnce({
+        data: { user: null, session: null },
+        error: new AuthRetryableFetchError('Failed to fetch', 0),
+      })
+      .mockImplementation(async () => {
+        sessaoAtual = sessao;
+        return { data: { user: sessao.user, session: sessao }, error: null };
+      });
+
+    await TestBed.configureTestingModule({
+      imports: [AuthCallback],
+      providers: [
+        provideRouter([]),
+        { provide: SUPABASE_CLIENT, useValue: { auth: cliente } as unknown as SupabaseClient },
+      ],
+    }).compileComponents();
+
+    navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+    vi.restoreAllMocks();
+  });
+
+  it('CA6: "Tentar novamente" reprocessa o link retido e conclui quando a rede volta', async () => {
+    const fixture = TestBed.createComponent(AuthCallback);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+
+    const raiz = fixture.nativeElement as HTMLElement;
+    expect(raiz.querySelector('[role="alert"]')?.textContent?.trim()).toBe(MENSAGEM_DE_FALHA);
+    expect(setSession).toHaveBeenCalledOnce();
+
+    window.history.replaceState(null, '', '/auth/callback');
+
+    const botao = Array.from(raiz.querySelectorAll<HTMLButtonElement>('button')).find(
+      (candidato) => candidato.textContent?.trim() === 'Tentar novamente',
+    );
+    expect(botao, 'botão "Tentar novamente"').toBeDefined();
+    botao!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+
+    expect(setSession).toHaveBeenCalledTimes(2);
+    expect(setSession).toHaveBeenNthCalledWith(1, PARAMETROS_DO_LINK);
+    expect(setSession).toHaveBeenNthCalledWith(2, PARAMETROS_DO_LINK);
+    expect(navigateByUrl).toHaveBeenCalledWith('/inicio');
   });
 });

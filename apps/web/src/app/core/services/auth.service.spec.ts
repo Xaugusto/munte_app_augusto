@@ -1,7 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import {
+  AuthApiError,
+  AuthRetryableFetchError,
+  type Session,
+  type SupabaseClient,
+} from '@supabase/supabase-js';
 import { firstValueFrom } from 'rxjs';
 import {
   AuthService,
@@ -23,8 +28,14 @@ interface ClienteFalso {
   signInWithOtp: ReturnType<typeof vi.fn>;
   getSession: ReturnType<typeof vi.fn>;
   onAuthStateChange: ReturnType<typeof vi.fn>;
+  setSession: ReturnType<typeof vi.fn>;
   signOut: ReturnType<typeof vi.fn>;
 }
+
+const PARAMETROS_DO_LINK = {
+  access_token: 'access-token-do-link',
+  refresh_token: 'refresh-token-do-link',
+};
 
 interface Contexto {
   service: AuthService;
@@ -45,6 +56,7 @@ function configurarCliente(): ClienteFalso {
     signInWithOtp: vi.fn(),
     getSession: vi.fn(),
     onAuthStateChange: vi.fn(),
+    setSession: vi.fn(),
     signOut: vi.fn(),
   };
   cliente.signInWithOtp.mockResolvedValue({ data: { user: null }, error: null });
@@ -52,6 +64,7 @@ function configurarCliente(): ClienteFalso {
   cliente.onAuthStateChange.mockReturnValue({
     data: { subscription: { unsubscribe: vi.fn() } },
   });
+  cliente.setSession.mockResolvedValue({ data: { user: null, session: null }, error: null });
   cliente.signOut.mockResolvedValue({ data: null, error: null });
 
   TestBed.configureTestingModule({
@@ -82,6 +95,19 @@ async function mensagemDoErro(promise: Promise<unknown>): Promise<string> {
   const erro = await promise.catch((valor: unknown) => valor);
   expect(erro).toBeInstanceOf(Error);
   return (erro as Error).message;
+}
+
+function apresentarLinkNaUrl(): void {
+  const hash = new URLSearchParams({
+    ...PARAMETROS_DO_LINK,
+    token_type: 'bearer',
+    type: 'magiclink',
+  }).toString();
+  window.history.replaceState(null, '', `/auth/callback#${hash}`);
+}
+
+function limparUrl(): void {
+  window.history.replaceState(null, '', '/');
 }
 
 describe('AuthService.solicitarLink com o client do Supabase', () => {
@@ -123,18 +149,17 @@ describe('AuthService.solicitarLink com o client do Supabase', () => {
     });
   });
 
-  it.each([
-    'fulano@gmail.com',
-    'fulano@utfpr.edu.br',
-    'fulano@alunos.utfpr.edu.br.x.com',
-  ])('CA9: rejeita %s sem chamar o client', async (email) => {
-    const erro = await firstValueFrom(contexto.service.solicitarLink(email)).catch(
-      (valor: unknown) => valor,
-    );
+  it.each(['fulano@gmail.com', 'fulano@utfpr.edu.br', 'fulano@alunos.utfpr.edu.br.x.com'])(
+    'CA9: rejeita %s sem chamar o client',
+    async (email) => {
+      const erro = await firstValueFrom(contexto.service.solicitarLink(email)).catch(
+        (valor: unknown) => valor,
+      );
 
-    expect(erro).toBeInstanceOf(EmailNaoPermitidoError);
-    expect(contexto.cliente.signInWithOtp).not.toHaveBeenCalled();
-  });
+      expect(erro).toBeInstanceOf(EmailNaoPermitidoError);
+      expect(contexto.cliente.signInWithOtp).not.toHaveBeenCalled();
+    },
+  );
 
   it('CA10: erro 429 retornado em { error } vira a mensagem de excesso de envios', async () => {
     contexto.cliente.signInWithOtp.mockResolvedValueOnce({
@@ -309,6 +334,203 @@ describe('AuthService.confirmarAcesso com o client do Supabase', () => {
   });
 });
 
+describe('AuthService.confirmarAcesso distinguindo rede de link inválido', () => {
+  let contexto: Contexto;
+
+  beforeEach(() => {
+    localStorage.clear();
+    limparUrl();
+    contexto = configurar();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    limparUrl();
+  });
+
+  it('CA6: erro retentável em setSession durante reprocessamento do link vira FalhaAoConcluirAcessoError', async () => {
+    apresentarLinkNaUrl();
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: null },
+      error: null,
+    });
+    contexto.cliente.setSession.mockResolvedValue({
+      data: { user: null, session: null },
+      error: new AuthRetryableFetchError('Failed to fetch', 0),
+    });
+
+    const erro = await firstValueFrom(contexto.service.confirmarAcesso()).catch(
+      (valor: unknown) => valor,
+    );
+
+    expect(erro).toBeInstanceOf(FalhaAoConcluirAcessoError);
+    expect(erro).not.toBeInstanceOf(LinkInvalidoError);
+    expect((erro as Error).message).toBe(
+      'Não foi possível concluir seu acesso. Verifique sua conexão e tente novamente.',
+    );
+    expect(contexto.cliente.setSession).toHaveBeenCalledExactlyOnceWith(PARAMETROS_DO_LINK);
+    expect(contexto.service.autenticado()).toBe(false);
+  });
+
+  it('CA6: a segunda tentativa reapresenta o link retido e conclui quando a rede volta', async () => {
+    apresentarLinkNaUrl();
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: null },
+      error: null,
+    });
+    contexto.cliente.setSession
+      .mockResolvedValueOnce({
+        data: { user: null, session: null },
+        error: new AuthRetryableFetchError('Failed to fetch', 0),
+      })
+      .mockResolvedValueOnce({
+        data: { user: sessaoDoSupabase().user, session: sessaoDoSupabase() },
+        error: null,
+      });
+
+    await firstValueFrom(contexto.service.confirmarAcesso()).catch(() => undefined);
+    limparUrl();
+    await firstValueFrom(contexto.service.confirmarAcesso());
+
+    expect(contexto.cliente.setSession).toHaveBeenCalledTimes(2);
+    expect(contexto.cliente.setSession).toHaveBeenNthCalledWith(1, PARAMETROS_DO_LINK);
+    expect(contexto.cliente.setSession).toHaveBeenNthCalledWith(2, PARAMETROS_DO_LINK);
+    expect(contexto.service.sessao()).toEqual({ email: EMAIL });
+    expect(contexto.service.autenticado()).toBe(true);
+  });
+
+  it('CA1/CA9: novos tokens na URL do callback têm precedência sobre parâmetros retidos de tentativa anterior', async () => {
+    apresentarLinkNaUrl();
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: null },
+      error: null,
+    });
+    const parametrosNovos = {
+      access_token: 'access-token-novo',
+      refresh_token: 'refresh-token-novo',
+    };
+    const hashNovo = new URLSearchParams({
+      ...parametrosNovos,
+      token_type: 'bearer',
+      type: 'magiclink',
+    }).toString();
+    contexto.cliente.setSession
+      .mockResolvedValueOnce({
+        data: { user: null, session: null },
+        error: new AuthRetryableFetchError('Failed to fetch', 0),
+      })
+      .mockResolvedValueOnce({
+        data: { user: sessaoDoSupabase().user, session: sessaoDoSupabase() },
+        error: null,
+      });
+
+    await firstValueFrom(contexto.service.confirmarAcesso()).catch(() => undefined);
+    window.history.replaceState(null, '', `/auth/callback#${hashNovo}`);
+    await firstValueFrom(contexto.service.confirmarAcesso());
+
+    expect(contexto.cliente.setSession).toHaveBeenCalledTimes(2);
+    expect(contexto.cliente.setSession).toHaveBeenNthCalledWith(1, PARAMETROS_DO_LINK);
+    expect(contexto.cliente.setSession).toHaveBeenNthCalledWith(2, parametrosNovos);
+    expect(contexto.service.sessao()).toEqual({ email: EMAIL });
+    expect(contexto.service.autenticado()).toBe(true);
+  });
+
+  it('CA6: rejeição da Promise em setSession durante reprocessamento vira FalhaAoConcluirAcessoError e permite retry', async () => {
+    apresentarLinkNaUrl();
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: null },
+      error: null,
+    });
+    contexto.cliente.setSession
+      .mockRejectedValueOnce(new AuthRetryableFetchError('Failed to fetch', 0))
+      .mockResolvedValueOnce({
+        data: { user: sessaoDoSupabase().user, session: sessaoDoSupabase() },
+        error: null,
+      });
+
+    const erro = await firstValueFrom(contexto.service.confirmarAcesso()).catch(
+      (valor: unknown) => valor,
+    );
+    expect(erro).toBeInstanceOf(FalhaAoConcluirAcessoError);
+    expect(erro).not.toBeInstanceOf(LinkInvalidoError);
+
+    limparUrl();
+    await firstValueFrom(contexto.service.confirmarAcesso());
+
+    expect(contexto.cliente.setSession).toHaveBeenCalledTimes(2);
+    expect(contexto.cliente.setSession).toHaveBeenNthCalledWith(1, PARAMETROS_DO_LINK);
+    expect(contexto.cliente.setSession).toHaveBeenNthCalledWith(2, PARAMETROS_DO_LINK);
+    expect(contexto.service.sessao()).toEqual({ email: EMAIL });
+  });
+
+  it('CA9: link inválido ou expirado com parâmetros na URL continua LinkInvalidoError', async () => {
+    apresentarLinkNaUrl();
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: null },
+      error: null,
+    });
+    contexto.cliente.setSession.mockResolvedValue({
+      data: { user: null, session: null },
+      error: new AuthApiError('Invalid token', 403, 'invalid_jwt'),
+    });
+
+    const erro = await firstValueFrom(contexto.service.confirmarAcesso()).catch(
+      (valor: unknown) => valor,
+    );
+
+    expect(erro).toBeInstanceOf(LinkInvalidoError);
+    expect(erro).not.toBeInstanceOf(FalhaAoConcluirAcessoError);
+    expect((erro as Error).message).toBe('e-mail não permitido ou link inválido');
+  });
+
+  it('S1: rejeição definitiva de link inválido limpa parâmetros retidos e não reprocessa no próximo callback', async () => {
+    apresentarLinkNaUrl();
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: null },
+      error: null,
+    });
+    contexto.cliente.setSession.mockResolvedValue({
+      data: { user: null, session: null },
+      error: new AuthApiError('Invalid token', 403, 'invalid_jwt'),
+    });
+
+    await firstValueFrom(contexto.service.confirmarAcesso()).catch(() => undefined);
+    limparUrl();
+    contexto.cliente.setSession.mockClear();
+
+    const erro = await firstValueFrom(contexto.service.confirmarAcesso()).catch(
+      (valor: unknown) => valor,
+    );
+
+    expect(erro).toBeInstanceOf(LinkInvalidoError);
+    expect(contexto.cliente.setSession).not.toHaveBeenCalled();
+  });
+
+  it('S1: conclusão bem-sucedida limpa parâmetros retidos e não reprocessa no próximo callback', async () => {
+    apresentarLinkNaUrl();
+    contexto.cliente.getSession.mockResolvedValue({
+      data: { session: null },
+      error: null,
+    });
+    contexto.cliente.setSession.mockResolvedValue({
+      data: { user: sessaoDoSupabase().user, session: sessaoDoSupabase() },
+      error: null,
+    });
+
+    await firstValueFrom(contexto.service.confirmarAcesso());
+    limparUrl();
+    contexto.cliente.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    contexto.cliente.setSession.mockClear();
+
+    const erro = await firstValueFrom(contexto.service.confirmarAcesso()).catch(
+      (valor: unknown) => valor,
+    );
+
+    expect(erro).toBeInstanceOf(LinkInvalidoError);
+    expect(contexto.cliente.setSession).not.toHaveBeenCalled();
+  });
+});
+
 describe('AuthService.sair com o client do Supabase', () => {
   let contexto: Contexto;
 
@@ -355,9 +577,7 @@ describe('AuthService.sair com o client do Supabase', () => {
       error: new Error('sem rede'),
     });
 
-    const erro = await firstValueFrom(contexto.service.sair()).catch(
-      (valor: unknown) => valor,
-    );
+    const erro = await firstValueFrom(contexto.service.sair()).catch((valor: unknown) => valor);
 
     expect(erro).toBeInstanceOf(FalhaAoSairError);
     expect((erro as Error).message).toBe(
@@ -429,8 +649,7 @@ describe('AuthService sem o login simulado e o legado', () => {
     await firstValueFrom(service.sair());
 
     const escritasNoLegado = http.match(
-      (req) =>
-        req.url.includes('/magicLinks') && (req.method === 'POST' || req.method === 'PATCH'),
+      (req) => req.url.includes('/magicLinks') && (req.method === 'POST' || req.method === 'PATCH'),
     );
     expect(escritasNoLegado).toEqual([]);
     expect(cliente.signInWithOtp).toHaveBeenCalledOnce();

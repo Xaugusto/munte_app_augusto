@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { Session } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
 import { Observable, from, map, throwError } from 'rxjs';
 import { SUPABASE_CLIENT } from './supabase-client';
 
@@ -7,6 +7,11 @@ const DOMINIO_PERMITIDO = '@alunos.utfpr.edu.br';
 
 export interface Sessao {
   email: string;
+}
+
+interface ParametrosDoLink {
+  access_token: string;
+  refresh_token: string;
 }
 
 export class EmailNaoPermitidoError extends Error {
@@ -58,6 +63,7 @@ export class AuthService {
   private readonly tokenAtual = signal<string | null>(null);
   private escutaDeSessaoRegistrada = false;
   private falhaDeComunicacao = false;
+  private parametrosDoLink: ParametrosDoLink | null = null;
 
   readonly sessao = this.sessaoAtual.asReadonly();
   readonly autenticado = computed(() => this.sessao() !== null);
@@ -114,20 +120,73 @@ export class AuthService {
   }
 
   confirmarAcesso(): Observable<void> {
-    return from(this.restaurarSessao()).pipe(
-      map(() => {
-        if (this.linkRecusadoPelaUrl()) {
-          throw new LinkInvalidoError();
-        }
-        if (this.sessao()) {
-          return;
-        }
-        if (this.falhaDeComunicacao) {
-          throw new FalhaAoConcluirAcessoError();
-        }
-        throw new LinkInvalidoError();
-      }),
-    );
+    this.reterParametrosDoLink();
+    return from(this.concluirAcesso());
+  }
+
+  private async concluirAcesso(): Promise<void> {
+    await this.restaurarSessao();
+
+    if (this.linkRecusadoPelaUrl()) {
+      this.parametrosDoLink = null;
+      throw new LinkInvalidoError();
+    }
+    if (this.sessao()) {
+      this.parametrosDoLink = null;
+      return;
+    }
+    if (this.parametrosDoLink) {
+      await this.reprocessarLink(this.parametrosDoLink);
+      return;
+    }
+    if (this.falhaDeComunicacao) {
+      throw new FalhaAoConcluirAcessoError();
+    }
+    this.parametrosDoLink = null;
+    throw new LinkInvalidoError();
+  }
+
+  private async reprocessarLink(parametros: ParametrosDoLink): Promise<void> {
+    if (!this.supabase) {
+      throw new FalhaAoConcluirAcessoError();
+    }
+
+    let resposta: Awaited<ReturnType<typeof this.supabase.auth.setSession>>;
+    try {
+      resposta = await this.supabase.auth.setSession(parametros);
+    } catch (erro: unknown) {
+      if (isAuthRetryableFetchError(erro)) {
+        throw new FalhaAoConcluirAcessoError();
+      }
+      this.parametrosDoLink = null;
+      throw new LinkInvalidoError();
+    }
+
+    const { data, error } = resposta;
+    if (error) {
+      if (isAuthRetryableFetchError(error)) {
+        throw new FalhaAoConcluirAcessoError();
+      }
+      this.parametrosDoLink = null;
+      throw new LinkInvalidoError();
+    }
+    this.publicarSessao(data.session);
+    if (!this.sessao()) {
+      this.parametrosDoLink = null;
+      throw new LinkInvalidoError();
+    }
+    this.parametrosDoLink = null;
+  }
+
+  private reterParametrosDoLink(): void {
+    const parametrosDaUrl = new URLSearchParams(window.location.search);
+    const parametrosDoHash = new URLSearchParams(window.location.hash.slice(1));
+    const accessToken = parametrosDoHash.get('access_token') ?? parametrosDaUrl.get('access_token');
+    const refreshToken =
+      parametrosDoHash.get('refresh_token') ?? parametrosDaUrl.get('refresh_token');
+    if (accessToken && refreshToken) {
+      this.parametrosDoLink = { access_token: accessToken, refresh_token: refreshToken };
+    }
   }
 
   sair(): Observable<void> {
