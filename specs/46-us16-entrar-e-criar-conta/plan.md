@@ -50,13 +50,13 @@
   - Arquivos previstos: `core/guards/auth.guard.ts` + spec, `app.routes.ts`, specs de busca/detalhe que passam a fornecer `AuthService` falso
   - Fecha verde: `npm run test:ci` e `npm run build` em `apps/web`
 
-- [ ] **Tarefa 6 — colocar "Sair" na Início, inclusive sem rede**
+- [x] **Tarefa 6 — colocar "Sair" na Início, inclusive sem rede**
   - Cobre: CA4, CA7
   - Teste primeiro: conferir na versão instalada que `signOut()` sem argumentos usa o escopo padrão `global` e devolve `{ error }` sem rejeitar. `inicio.spec.ts`, com `signOut` falso devolvendo `{ error: new Error('sem rede') }`, prova que o sucesso encerra a sessão e navega para `/entrar`, e que o erro sem rede mantém `autenticado()`, não navega e mostra "Não foi possível sair. Verifique sua conexão e tente novamente." com "Tentar novamente". O service chama sempre `signOut()`, nunca `signOut({ scope: 'local' })`. Falha antes porque não há botão nem método `sair()`.
   - Arquivos previstos: `core/services/auth.service.ts` + spec, `features/inicio/inicio.{ts,html,spec.ts}`
   - Fecha verde: `npm run test:ci` e `npm run build` em `apps/web`
 
-- [ ] **Tarefa 7 — enviar o token só para a API do app**
+- [x] **Tarefa 7 — enviar o token só para a API do app**
   - Cobre: CA11
   - Teste primeiro: `auth.interceptor.spec.ts` prova que uma requisição para `API_URL` com sessão leva `Authorization: Bearer <token>`, que a mesma URL sem sessão e que `VIACEP_URL` não levam o cabeçalho, e que chamadas do client Supabase não passam pelo HttpClient. Falha antes porque não há interceptor nem `accessToken()`.
   - Arquivos previstos: `core/interceptors/auth.interceptor.ts` + spec, `app.config.ts`, `core/services/endereco.service.spec.ts` se necessário
