@@ -237,6 +237,9 @@ Contador de viagens voluntárias e estimativa de impacto no campus. Cabeçalho r
 - [x] **Dado** que a comunicação falha, **quando** tento concluir o acesso, **então** vejo uma mensagem em português e posso tentar novamente.
 - [x] **Dado** que estou conectado e a comunicação falha, **quando** aciono "Sair", **então** continuo conectado, vejo uma mensagem em português e posso tentar novamente.
 - [x] **Dado** que pedi o link e fechei a tela sem abrir o e-mail, **quando** volto e tento acessar uma tela que pede conta, **então** o acesso continua bloqueado e sou levado à tela de entrar.
+- [x] **Dado** que uso um e-mail fora de `@alunos.utfpr.edu.br` ou um link inválido/expirado, **quando** tento entrar, **então** vejo "e-mail não permitido ou link inválido", o acesso fica bloqueado e posso pedir outro link.
+- [x] **Dado** que a comunicação falha ao pedir o link, **quando** solicito acesso, **então** vejo "Não foi possível enviar o link. Verifique sua conexão e tente novamente.", posso tentar novamente e o e-mail digitado é mantido; se o pedido for recusado por excesso de envios, vejo "Muitos pedidos de link. Aguarde alguns minutos e tente novamente." e o e-mail digitado é mantido.
+- [x] **Dado** que estou conectado, **quando** o app faz uma requisição à API do app, **então** ela leva `Authorization: Bearer` com o token da sessão; sem sessão, ou em chamadas ao ViaCEP, o cabeçalho não é enviado.
 
 **Regras relacionadas:** RN14
 

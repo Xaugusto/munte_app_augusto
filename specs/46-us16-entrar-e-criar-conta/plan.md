@@ -75,7 +75,7 @@
   - Fecha verde: `npm run test:ci`, `npm run build` e `npm run lint` em `apps/web`
   - Observação: conferir em `node_modules/@supabase/supabase-js/package.json` a versão 2.120.0 e o comportamento de `getSession()`/tratamento da URL antes de escolher a estratégia de retry (ex.: reter os parâmetros de autenticação da URL antes do consumo e reprocessá-los, ou reidratar a sessão), sem esconder a distinção entre rede e link inválido.
 
-- [ ] **Tarefa 10 — alinhar o PRD da US16 com a spec (CA9–CA11)**
+- [x] **Tarefa 10 — alinhar o PRD da US16 com a spec (CA9–CA11)**
   - Cobre: CA9, CA10, CA11 (documentação)
   - Teste primeiro: não há teste automatizado; a conferência é por inspeção — `docs/prd.md` na US16 passa a listar os onze critérios da spec, com CA9 (domínio/link inválido), CA10 (falha/429 ao pedir o link, mantendo o e-mail) e CA11 (`Authorization: Bearer` só na `API_URL`, nunca no ViaCEP) marcados como atendidos, coerentes com `specs/46-us16-entrar-e-criar-conta/spec.md`. Falha antes porque o PRD só tem os oito critérios originais.
   - Arquivos previstos: `docs/prd.md`
