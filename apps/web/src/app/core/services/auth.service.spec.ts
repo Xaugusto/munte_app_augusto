@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { firstValueFrom } from 'rxjs';
@@ -36,7 +38,9 @@ function sessaoDoSupabase(email = EMAIL): Session {
   } as unknown as Session;
 }
 
-function configurar(): Contexto {
+// Configura o TestBed com o client falso (e o HttpClient simulado), sem instanciar o
+// AuthService: quem precisa espiar o localStorage antes da construção injeta o service depois.
+function configurarCliente(): ClienteFalso {
   const cliente: ClienteFalso = {
     signInWithOtp: vi.fn(),
     getSession: vi.fn(),
@@ -53,8 +57,16 @@ function configurar(): Contexto {
   TestBed.configureTestingModule({
     providers: [
       { provide: SUPABASE_CLIENT, useValue: { auth: cliente } as unknown as SupabaseClient },
+      provideHttpClient(),
+      provideHttpClientTesting(),
     ],
   });
+
+  return cliente;
+}
+
+function configurar(): Contexto {
+  const cliente = configurarCliente();
 
   return {
     service: TestBed.inject(AuthService),
@@ -368,6 +380,66 @@ describe('AuthService.sair sem o client do Supabase', () => {
     expect((erro as Error).message).toBe(
       'Não foi possível sair. Verifique sua conexão e tente novamente.',
     );
+  });
+});
+
+describe('AuthService sem o login simulado e o legado', () => {
+  let cliente: ClienteFalso;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    localStorage.removeItem('munte.sessao');
+    cliente = configurarCliente();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    localStorage.removeItem('munte.sessao');
+    vi.restoreAllMocks();
+  });
+
+  it('não lê nem grava munte.sessao no localStorage; a fonte da sessão é o Supabase', async () => {
+    localStorage.setItem('munte.sessao', JSON.stringify({ email: EMAIL }));
+    const lerItem = vi.spyOn(Storage.prototype, 'getItem');
+    const gravarItem = vi.spyOn(Storage.prototype, 'setItem');
+    cliente.getSession.mockResolvedValue({ data: { session: null }, error: null });
+
+    // Injeta depois dos spies: uma releitura no construtor também seria pega.
+    const service = TestBed.inject(AuthService);
+
+    await service.restaurarSessao();
+    await firstValueFrom(service.solicitarLink(EMAIL));
+    await firstValueFrom(service.confirmarAcesso()).catch(() => undefined);
+    await firstValueFrom(service.sair());
+
+    expect(lerItem.mock.calls.map(([chave]) => chave)).not.toContain('munte.sessao');
+    expect(gravarItem.mock.calls.map(([chave]) => chave)).not.toContain('munte.sessao');
+    expect(service.sessao()).toBeNull();
+    expect(service.autenticado()).toBe(false);
+    expect(service.accessToken()).toBeNull();
+  });
+
+  it('não faz POST nem PATCH em /magicLinks; o link é pedido e confirmado no Supabase', async () => {
+    const service = TestBed.inject(AuthService);
+
+    await firstValueFrom(service.solicitarLink(EMAIL));
+    await service.restaurarSessao();
+    await firstValueFrom(service.confirmarAcesso()).catch(() => undefined);
+    await firstValueFrom(service.sair());
+
+    const escritasNoLegado = http.match(
+      (req) =>
+        req.url.includes('/magicLinks') && (req.method === 'POST' || req.method === 'PATCH'),
+    );
+    expect(escritasNoLegado).toEqual([]);
+    expect(cliente.signInWithOtp).toHaveBeenCalledOnce();
+    http.verify();
+  });
+
+  it('não mantém o helper legado de leitura de sessão (munte.sessao)', () => {
+    const service = TestBed.inject(AuthService);
+    expect((service as unknown as { lerSessao?: unknown }).lerSessao).toBeUndefined();
   });
 });
 

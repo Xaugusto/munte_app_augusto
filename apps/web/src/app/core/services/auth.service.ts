@@ -4,7 +4,6 @@ import { Observable, from, map, throwError } from 'rxjs';
 import { SUPABASE_CLIENT } from './supabase-client';
 
 const DOMINIO_PERMITIDO = '@alunos.utfpr.edu.br';
-const CHAVE_DA_SESSAO = 'munte.sessao';
 
 export interface Sessao {
   email: string;
@@ -178,12 +177,6 @@ export class AuthService {
     return ['error', 'error_code'].some(
       (chave) => parametrosDaUrl.has(chave) || parametrosDoHash.has(chave),
     );
-  }
-
-  // TODO #25: helper legado de munte.sessao; sai junto com o login simulado na Tarefa 8.
-  private lerSessao(): Sessao | null {
-    const gravada = localStorage.getItem(CHAVE_DA_SESSAO);
-    return gravada ? (JSON.parse(gravada) as Sessao) : null;
   }
 
   private traduzirErro(erro: unknown): Error {

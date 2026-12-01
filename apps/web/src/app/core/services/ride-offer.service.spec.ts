@@ -200,7 +200,7 @@ describe('RideOfferService.criar', () => {
     vi.useRealTimers();
   });
 
-  it('CA1/CA2: faz POST /rideOffers com o motorista da sessão, "Disponível", vagas disponíveis = vagas, as observações e createdAt', async () => {
+  it('CA1/CA2: faz POST /rideOffers com o e-mail da sessão real do Supabase Auth como driverId, "Disponível", vagas disponíveis = vagas, as observações e createdAt', async () => {
     const resultado = firstValueFrom(service.criar(NOVA));
 
     const req = http.expectOne(`${API_URL}/rideOffers`);

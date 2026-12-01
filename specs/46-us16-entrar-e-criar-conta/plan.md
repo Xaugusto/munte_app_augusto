@@ -62,7 +62,7 @@
   - Arquivos previstos: `core/interceptors/auth.interceptor.ts` + spec, `app.config.ts`, `core/services/endereco.service.spec.ts` se necessário
   - Fecha verde: `npm run test:ci` e `npm run build` em `apps/web`
 
-- [ ] **Tarefa 8 — remover o login simulado e o legado**
+- [x] **Tarefa 8 — remover o login simulado e o legado**
   - Cobre: CA2, CA3, CA8
   - Teste primeiro: `auth.service.spec.ts` atualizado prova que não há leitura/escrita de `munte.sessao` nem POST/PATCH em `/magicLinks`; a busca no código prova ausência de `magicLinks`, `munte.sessao`, "E-mail simulado" e `TODO #25`; `ride-offer.service.spec.ts` prova que `driverId` continua sendo o e-mail da sessão real. Falha antes porque `db.json` ainda tem `magicLinks` e o AuthService ainda guarda `CHAVE_DA_SESSAO`, os helpers de `munte.sessao` e os `TODO #25`, deixados de propósito para esta tarefa.
   - Arquivos previstos: `core/services/auth.service.ts` + spec, `features/auth/login/login.html`, `apps/api/db.json`, `core/config/api.config.ts`, `core/services/ride-offer.service.ts` + spec com `// TODO #47`
