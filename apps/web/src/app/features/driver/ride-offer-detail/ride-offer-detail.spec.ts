@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -6,6 +7,7 @@ import { routes } from '../../../app.routes';
 import { PONTO_NA_FACULDADE } from '../../../core/config/api.config';
 import { Endereco } from '../../../core/models/endereco';
 import { RideOfferDetalhada } from '../../../core/models/ride-offer';
+import { AuthService } from '../../../core/services/auth.service';
 import { EnderecoService } from '../../../core/services/endereco.service';
 import { RideOfferService } from '../../../core/services/ride-offer.service';
 
@@ -76,6 +78,14 @@ describe('RideOfferDetail (tela da oferta)', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
+        {
+          provide: AuthService,
+          useValue: {
+            sessao: signal({ email: 'fulano@alunos.utfpr.edu.br' }),
+            autenticado: signal(true),
+            restaurarSessao: () => Promise.resolve(),
+          },
+        },
         { provide: RideOfferService, useValue: { buscarPorId } },
         { provide: EnderecoService, useValue: { buscarPorCep } },
       ],

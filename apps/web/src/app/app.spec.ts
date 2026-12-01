@@ -30,7 +30,11 @@ describe('App (App Shell)', () => {
         provideRouter(routes, withComponentInputBinding()),
         {
           provide: AuthService,
-          useValue: { sessao: signal(SESSAO), autenticado: signal(true) },
+          useValue: {
+            sessao: signal(SESSAO),
+            autenticado: signal(true),
+            restaurarSessao: () => Promise.resolve(),
+          },
         },
       ],
     }).compileComponents();

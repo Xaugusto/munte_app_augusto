@@ -4,6 +4,7 @@ import {
   AuthService,
   EmailNaoPermitidoError,
   FalhaDeRedeError,
+  MuitosPedidosError,
 } from '../../../core/services/auth.service';
 
 @Component({
@@ -22,20 +23,27 @@ export class Login {
     }),
   });
 
-  protected readonly linkDeConfirmacao = signal<string | null>(null);
+  protected readonly confirmacao = signal<string | null>(null);
   protected readonly emailNaoPermitido = signal(false);
   protected readonly falhaDeRede = signal(false);
+  protected readonly muitosPedidos = signal(false);
 
   protected solicitarLink(): void {
-    this.linkDeConfirmacao.set(null);
+    this.confirmacao.set(null);
     this.emailNaoPermitido.set(false);
     this.falhaDeRede.set(false);
+    this.muitosPedidos.set(false);
 
-    this.authService.solicitarLink(this.form.controls.email.value).subscribe({
-      next: (link) => this.linkDeConfirmacao.set(link),
+    const email = this.form.controls.email.value;
+    this.authService.solicitarLink(email).subscribe({
+      next: () => this.confirmacao.set(email),
       error: (erro: unknown) => {
         if (erro instanceof EmailNaoPermitidoError) {
           this.emailNaoPermitido.set(true);
+          return;
+        }
+        if (erro instanceof MuitosPedidosError) {
+          this.muitosPedidos.set(true);
           return;
         }
         if (erro instanceof FalhaDeRedeError) {

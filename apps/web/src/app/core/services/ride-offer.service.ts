@@ -16,8 +16,8 @@ export class RideOfferService {
   // FalhaDeRedeError (CA11), para o componente não conhecer HTTP; os demais propagam como estão.
   criar(nova: NovaRideOffer): Observable<RideOffer> {
     const oferta: Omit<RideOffer, 'id'> = {
-      // TODO #25: o motorista é o e-mail da sessão simulada, e não um usuário do Supabase Auth.
-      // A rota do formulário tem o authGuard: sem sessão não se chega aqui.
+      // TODO #47: o motorista é o e-mail da sessão real do Supabase Auth; os dados do app
+      // ainda vivem no json-server. A rota do formulário tem o authGuard: sem sessão não se chega aqui.
       driverId: this.authService.sessao()!.email,
       ...nova,
       availableSeats: nova.totalSeats,

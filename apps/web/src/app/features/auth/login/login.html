@@ -27,6 +27,12 @@
         </p>
       }
 
+      @if (muitosPedidos()) {
+        <p role="alert" class="text-sm font-semibold text-perigo">
+          Muitos pedidos de link. Aguarde alguns minutos e tente novamente.
+        </p>
+      }
+
       @if (falhaDeRede()) {
         <p role="alert" class="text-sm font-semibold text-perigo">
           Não foi possível enviar o link. Verifique sua conexão e tente novamente.
@@ -47,22 +53,9 @@
     </form>
   </section>
 
-  @if (linkDeConfirmacao(); as link) {
-    <!-- TODO #25: envio simulado — o link aparece neste quadro em vez de ir por e-mail;
-         sai quando o envio real pelo Supabase Auth entrar (Entrega 3). -->
-    <section
-      aria-labelledby="email-simulado-titulo"
-      class="flex flex-col gap-3 rounded-lg border border-borda bg-superficie p-6"
-    >
-      <h2 id="email-simulado-titulo" class="text-xl font-semibold text-texto">E-mail simulado</h2>
-      <p class="text-sm text-texto-suave">Clique no link abaixo para confirmar seu acesso:</p>
-      <a
-        [href]="link"
-        class="break-all text-sm font-semibold text-primaria hover:text-primaria-hover
-               focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
-      >
-        {{ link }}
-      </a>
-    </section>
+  @if (confirmacao(); as email) {
+    <p role="status" class="text-sm font-semibold text-sucesso">
+      Enviamos um link de confirmação para {{ email }}. Abra o e-mail para entrar.
+    </p>
   }
 </div>

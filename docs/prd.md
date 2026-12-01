@@ -1,7 +1,7 @@
 # 📄 Product Requirements Document (PRD)
 
 **Projeto:** Caronas UTFPR
-**Versão:** 1.6.0 · US16 — entrar e criar conta
+**Versão:** 1.6.1 · US16 — entrar e criar conta
 **Última atualização:** 2026-11-30
 
 > 🤖 **Este documento é a fonte da verdade sobre o QUE o produto faz.** Regra de
@@ -223,20 +223,23 @@ Contador de viagens voluntárias e estimativa de impacto no campus. Cabeçalho r
 
 **Regras relacionadas:** RN01, RN02
 
-### US16 — entrar e criar conta · `Must Have` · `M` · Status: `Ready`
+### US16 — entrar e criar conta · `Must Have` · `M` · Status: `Live`
 
 **Como** aluno de graduação da UTFPR, **eu quero** entrar e criar conta com meu e-mail institucional, **para que** meu vínculo seja verificado por link de confirmação e eu use o aplicativo com a mesma conta, sem cadastro manual nem senha.
 
 **Critérios de aceite:**
 
-- [ ] **Dado** que é meu primeiro acesso e minha conta ainda não foi ativada, **quando** abro o link de confirmação válido, **então** a conta é ativada com meu e-mail institucional e a tela Início é exibida.
-- [ ] **Dado** que já entrei antes com meu e-mail institucional, **quando** entro novamente pelo link, **então** reutilizo a mesma conta, sem criar outra.
-- [ ] **Dado** que estou conectado, **quando** recarrego a página, **então** permaneço conectado com a mesma conta.
-- [ ] **Dado** que estou conectado, **quando** aciono "Sair", **então** a sessão é encerrada e a tela de entrar é exibida.
-- [ ] **Dado** que não entrei, **quando** tento abrir uma tela que pede conta, **então** sou levado à tela de entrar.
-- [ ] **Dado** que a comunicação falha, **quando** tento concluir o acesso, **então** vejo uma mensagem em português e posso tentar novamente.
-- [ ] **Dado** que estou conectado e a comunicação falha, **quando** aciono "Sair", **então** continuo conectado, vejo uma mensagem em português e posso tentar novamente.
-- [ ] **Dado** que pedi o link e fechei a tela sem abrir o e-mail, **quando** volto e tento acessar uma tela que pede conta, **então** o acesso continua bloqueado e sou levado à tela de entrar.
+- [x] **Dado** que é meu primeiro acesso e minha conta ainda não foi ativada, **quando** abro o link de confirmação válido, **então** a conta é ativada com meu e-mail institucional e a tela Início é exibida.
+- [x] **Dado** que já entrei antes com meu e-mail institucional, **quando** entro novamente pelo link, **então** reutilizo a mesma conta, sem criar outra.
+- [x] **Dado** que estou conectado, **quando** recarrego a página, **então** permaneço conectado com a mesma conta.
+- [x] **Dado** que estou conectado, **quando** aciono "Sair", **então** a sessão é encerrada e a tela de entrar é exibida.
+- [x] **Dado** que não entrei, **quando** tento abrir uma tela que pede conta, **então** sou levado à tela de entrar.
+- [x] **Dado** que a comunicação falha, **quando** tento concluir o acesso, **então** vejo uma mensagem em português e posso tentar novamente.
+- [x] **Dado** que estou conectado e a comunicação falha, **quando** aciono "Sair", **então** continuo conectado, vejo uma mensagem em português e posso tentar novamente.
+- [x] **Dado** que pedi o link e fechei a tela sem abrir o e-mail, **quando** volto e tento acessar uma tela que pede conta, **então** o acesso continua bloqueado e sou levado à tela de entrar.
+- [x] **Dado** que uso um e-mail fora de `@alunos.utfpr.edu.br` ou um link inválido/expirado, **quando** tento entrar, **então** vejo "e-mail não permitido ou link inválido", o acesso fica bloqueado e posso pedir outro link.
+- [x] **Dado** que a comunicação falha ao pedir o link, **quando** solicito acesso, **então** vejo "Não foi possível enviar o link. Verifique sua conexão e tente novamente.", posso tentar novamente e o e-mail digitado é mantido; se o pedido for recusado por excesso de envios, vejo "Muitos pedidos de link. Aguarde alguns minutos e tente novamente." e o e-mail digitado é mantido.
+- [x] **Dado** que estou conectado, **quando** o app faz uma requisição à API do app, **então** ela leva `Authorization: Bearer` com o token da sessão; sem sessão, ou em chamadas ao ViaCEP, o cabeçalho não é enviado.
 
 **Regras relacionadas:** RN14
 
@@ -302,6 +305,7 @@ Detalhe de implementação (Service Workers, tempos, canais) fica para o `archit
 | 2026-11-29 | 1.5.0 | Nova US15 (#39): endereço do ponto de encontro nos detalhes da oferta, consultado no ViaCEP pelo CEP do ponto (ID20). |
 | 2026-11-29 | 1.5.1 | US15 implementada (Issue #39): status `Live` e critérios de aceite marcados; RN01 e RN02 passam a citar a US15. |
 | 2026-11-30 | 1.6.0 | Nova US16 (entrar e criar conta): primeiro acesso pelo link válido ativa a conta; acessos seguintes reutilizam; sessão sobrevive ao recarregamento; "Sair" encerra; telas que pedem conta levam à tela de entrar; erros em português; abandono antes do link não libera acesso. RN14 passa a citar a US16. |
+| 2026-11-30 | 1.6.1 | US16 implementada (Issue #46): status `Live` e critérios de aceite marcados; login migrado do simulado para o Supabase Auth. |
 
 ---
 

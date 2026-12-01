@@ -1,7 +1,7 @@
 🏗️ Architecture Decision Record (ADR) — Caronas UTFPR
 Projeto: Caronas UTFPR
 
-Versão: 1.6.0 · Supabase Auth (link de confirmação, sem senha)
+Versão: 1.7.0 · Supabase Auth (link de confirmação, sem senha)
 
 Última atualização: 2026-11-30
 🤖 Este documento é a régua técnica do semestre. O /utf-setup, os implementadores e os revisores consultam aqui. Dependência que não estiver aqui não entra no projeto.
@@ -115,7 +115,7 @@ Oferta de carona	RideOffer	id, driverId, vehicleId (entra com a US14; a US01 gra
 Solicitação	RideRequest	id, rideOfferId, passengerId, direction, status: 'pending' | 'accepted' | 'rejected' | 'cancelled_by_passenger' | 'cancelled_by_driver', requestedAt, respondedAt?
 Match / Aceite	(estado de RideRequest)	status === 'accepted'
 Cancelamento	(estado de RideRequest / RideOffer)	status === 'cancelled_by_*' + cancelledAt, cancelledBy
-Link de confirmação	MagicLink (provisório até a história de login com Supabase Auth ser implementada)	id, email, token, expiresAt, usedAt (null enquanto não usado)
+Link de confirmação	Supabase Auth (signInWithOtp; validado no retorno de /auth/callback)	o app não persiste token de link nem coleção magicLinks
 Notificação (sino)	Notification	id, userId, type: 'new_request' | 'request_accepted' | 'request_rejected' | 'ride_cancelled' | 'ride_reminder', payload, read, createdAt
 
 
@@ -188,14 +188,6 @@ erDiagram
         boolean read
         datetime createdAt
     }
-    %% PROVISÓRIO até a história de login com Supabase Auth ser implementada
-    MAGIC_LINK {
-        string id PK
-        string email
-        string token
-        datetime expiresAt
-        datetime usedAt
-    }
     RIDE_OFFER }|--|| NEIGHBORHOOD : belongs_to
     RIDE_OFFER }|--|| PICKUP_POINT : departs_from
     RIDE_REQUEST }|--|| USER : passenger
@@ -231,7 +223,7 @@ ID29–ID33	IA-Assisted SDD — Issues no GitHub Projects (Kanban). PRD → Arch
 
 8. Contrato dos Dados
 Fase	Onde Mora	Formato
-MVP (Entrega 2)	apps/api/db.json	JSON estruturado espelhando o ER acima (arrays por entidade: users, vehicles, rideOffers, rideRequests, neighborhoods, pickupPoints, notifications, magicLinks — provisório até a história de login com Supabase Auth ser implementada). A sessão do aluno fica provisoriamente no localStorage (chave munte.sessao, { email }) até a história de login com Supabase Auth ser implementada; depois, a sessão passa a ser mantida pelo supabase-js e encapsulada no AuthService. O último filtro da busca fica no localStorage deste navegador (chave munte.filtroBusca, { direction, neighborhoodId }), e não na conta do aluno. rideOffers nasce vazia (o json-server só cria a rota para chaves existentes); neighborhoods e pickupPoints têm dados de exemplo até a #35 (os pickupPoints com CEPs reais de Curitiba, conferidos no ViaCEP)
+MVP (Entrega 2)	apps/api/db.json	JSON estruturado espelhando o ER acima (arrays por entidade: users, vehicles, rideOffers, rideRequests, neighborhoods, pickupPoints, notifications). A sessão do aluno é mantida pelo supabase-js e encapsulada no AuthService (US16, #46); não há mais a chave munte.sessao nem a coleção magicLinks. O último filtro da busca fica no localStorage deste navegador (chave munte.filtroBusca, { direction, neighborhoodId }), e não na conta do aluno. rideOffers nasce vazia (o json-server só cria a rota para chaves existentes); neighborhoods e pickupPoints têm dados de exemplo até a #35 (os pickupPoints com CEPs reais de Curitiba, conferidos no ViaCEP)
 Entrega 3	Supabase (Postgres)	Tabelas relacionais com FKs, RLS (Row Level Security) por user_id, triggers para availableSeats decrement, Realtime subscriptions em ride_requests e notifications — migração da fonte de dados, sem mudar componentes, rotas, guards ou interceptors por causa dela
 
 
@@ -254,6 +246,7 @@ Data	Versão	O que mudou
 2026-11-29	1.4.0	US02 (#4): casca Shell em shared/components/ (Seção 4); ID18 alinhado ao Shell como rota pai, em vez do loadChildren de exemplo; chave munte.filtroBusca no localStorage (Seção 8)
 2026-11-29	1.5.0	US15 (#39): PickupPoint.cep? e Endereco (glossário e ER); EnderecoService e VIACEP_URL (Seção 4); ViaCEP como API pública (Seção 2); ID20 alinhado ao EnderecoService; CEPs de exemplo nos pickupPoints (Seção 8)
 2026-11-30	1.6.0	Atividade 14 (Supabase Auth): @supabase/supabase-js na Seção 1; Supabase Auth entra na Seção 2 com 2.1 (sessão, guard, interceptor) e 2.2 (URL/chave publicável em environments; sb_secret_ fora do repo e do front); ID13, ID19, ID21, ID22, ID23 e ID28 alinhados (token só na API_URL, nunca no ViaCEP; guard espera a sessão); regras de migração de dados x login separadas nas Seções 2 e 8; magicLinks e munte.sessao marcados como provisórios; pendências: SMTP próprio e restrição de domínio no Supabase
+2026-11-30	1.7.0	US16 (#46): Supabase Auth implementado; removidos MagicLink (glossário e ER), coleção magicLinks e munte.sessao (Seção 8); sessão mantida pelo supabase-js e encapsulada no AuthService
 
 
 Próximo passo: /utf-setup — o aluno lê fora do chat; o commit é dele.
