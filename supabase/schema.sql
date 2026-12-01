@@ -1,0 +1,128 @@
+-- Caronas UTFPR — tabelas do app no Supabase Postgres (Atividade 15).
+-- Fonte da decisão: docs/architecture.md, Seções 2.1 e 6.1.
+-- Rode inteiro no SQL Editor do Supabase (ou pelo MCP do Supabase). É idempotente:
+-- pode ser rodado de novo sem duplicar tabelas, políticas nem dados de exemplo.
+--
+-- Regras, em português (Seção 6.1):
+--   neighborhoods / pickup_points: quem entrou no app lê; ninguém cria, muda ou apaga pelo app.
+--   ride_offers: quem entrou vê todas as ofertas; cria só em nome próprio;
+--                só o motorista dono atualiza (sem trocar o dono) e apaga.
+--   Sem login: ninguém lê nada.
+
+-- ---------------------------------------------------------------------------
+-- Tabelas
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.neighborhoods (
+  id   text primary key,
+  name text not null
+);
+
+create table if not exists public.pickup_points (
+  id              text primary key,
+  neighborhood_id text not null references public.neighborhoods (id),
+  label           text not null,
+  sort_order      int  not null,                          -- o "order" do app
+  cep             text check (cep is null or cep ~ '^[0-9]{8}$'),
+  -- permite a FK composta de ride_offers: o ponto precisa ser do bairro da oferta
+  unique (id, neighborhood_id)
+);
+
+create table if not exists public.ride_offers (
+  id              uuid primary key default gen_random_uuid(),
+  -- DONO da linha: a conta do Supabase Auth de quem publicou
+  driver_id       uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  direction       text not null check (direction in ('outbound', 'return')),
+  neighborhood_id text not null references public.neighborhoods (id),
+  pickup_point_id text not null,
+  departure_time  timestamptz not null,
+  total_seats     int  not null check (total_seats between 1 and 4),            -- US01 CA3/CA7
+  available_seats int  not null,
+  status          text not null default 'available'
+                  check (status in ('draft', 'available', 'full', 'cancelled', 'completed')),
+  notes           text not null default '' check (char_length(notes) <= 200),  -- US01 CA8
+  created_at      timestamptz not null default now(),
+  check (available_seats between 0 and total_seats),
+  -- US01 CA10 no banco: o ponto escolhido pertence ao bairro da oferta
+  foreign key (pickup_point_id, neighborhood_id)
+    references public.pickup_points (id, neighborhood_id)
+);
+
+create index if not exists ride_offers_busca_idx
+  on public.ride_offers (direction, neighborhood_id, departure_time);
+
+-- ---------------------------------------------------------------------------
+-- RLS: toda tabela nasce com as regras ligadas
+-- ---------------------------------------------------------------------------
+
+alter table public.neighborhoods enable row level security;
+alter table public.pickup_points enable row level security;
+alter table public.ride_offers   enable row level security;
+
+-- neighborhoods: quem entrou lê. Sem política de insert/update/delete = ninguém altera pelo app.
+drop policy if exists "quem entrou vê os bairros" on public.neighborhoods;
+create policy "quem entrou vê os bairros"
+  on public.neighborhoods for select
+  to authenticated
+  using (true);
+
+-- pickup_points: quem entrou lê. Ninguém altera pelo app.
+drop policy if exists "quem entrou vê os pontos" on public.pickup_points;
+create policy "quem entrou vê os pontos"
+  on public.pickup_points for select
+  to authenticated
+  using (true);
+
+-- ride_offers: quem entrou vê todas as ofertas (a busca da US02 precisa).
+drop policy if exists "quem entrou vê as ofertas" on public.ride_offers;
+create policy "quem entrou vê as ofertas"
+  on public.ride_offers for select
+  to authenticated
+  using (true);
+
+-- ride_offers: cria só em nome próprio.
+drop policy if exists "motorista publica só em nome próprio" on public.ride_offers;
+create policy "motorista publica só em nome próprio"
+  on public.ride_offers for insert
+  to authenticated
+  with check (driver_id = (select auth.uid()));
+
+-- ride_offers: só o dono atualiza, e a linha continua sendo dele depois da mudança.
+drop policy if exists "só o motorista atualiza a sua oferta" on public.ride_offers;
+create policy "só o motorista atualiza a sua oferta"
+  on public.ride_offers for update
+  to authenticated
+  using (driver_id = (select auth.uid()))
+  with check (driver_id = (select auth.uid()));
+
+-- ride_offers: só o dono apaga.
+drop policy if exists "só o motorista apaga a sua oferta" on public.ride_offers;
+create policy "só o motorista apaga a sua oferta"
+  on public.ride_offers for delete
+  to authenticated
+  using (driver_id = (select auth.uid()));
+
+-- Sem login (papel anon): nenhuma política para anon = nenhuma linha visível.
+
+-- ---------------------------------------------------------------------------
+-- Dados de exemplo (os mesmos do apps/api/db.json)
+-- TODO #35: trocar pelos 23 bairros reais com 3 pontos cada (RN02).
+-- ---------------------------------------------------------------------------
+
+insert into public.neighborhoods (id, name) values
+  ('1', 'Centro'),
+  ('2', 'Vila Nova'),
+  ('3', 'Jardim América')
+on conflict (id) do nothing;
+
+insert into public.pickup_points (id, neighborhood_id, label, sort_order, cep) values
+  ('1', '1', 'Praça central',            1, '80010010'),
+  ('2', '1', 'Igreja matriz',            2, '80020310'),
+  ('3', '1', 'Terminal central',         3, '80060000'),
+  ('4', '2', 'Escola estadual',          1, '80410000'),
+  ('5', '2', 'Posto de saúde',           2, '80510000'),
+  ('6', '2', 'Mercado do bairro',        3, '80730000'),
+  ('7', '3', 'Praça do Jardim América',  1, '81020000'),
+  ('8', '3', 'Ginásio de esportes',      2, '81050000'),
+  ('9', '3', 'Ponto final do ônibus',    3, '81200000')
+on conflict (id) do nothing;
