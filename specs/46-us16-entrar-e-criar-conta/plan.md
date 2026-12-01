@@ -68,4 +68,17 @@
   - Arquivos previstos: `core/services/auth.service.ts` + spec, `features/auth/login/login.html`, `apps/api/db.json`, `core/config/api.config.ts`, `core/services/ride-offer.service.ts` + spec com `// TODO #47`
   - Fecha verde: `npm run test:ci` e `npm run build` em `apps/web`
 
+- [ ] **Tarefa 9 — distinguir falha de rede de link inválido no callback**
+  - Cobre: CA6
+  - Teste primeiro: `auth.service.spec.ts` prova que, quando o cliente não consegue processar o link por falha de comunicação, `confirmarAcesso()` emite `FalhaAoConcluirAcessoError` (mensagem "Não foi possível concluir seu acesso. Verifique sua conexão e tente novamente.") e nunca `LinkInvalidoError`; `auth-callback.spec.ts` prova que "Tentar novamente" reprocessa o link (não apenas repete o mesmo erro) e conclui quando a rede volta, que link inválido/expirado continua exibindo "e-mail não permitido ou link inválido" e que o teste de CA6 não mascara a falha mockando `getSession()` com `error`. Falha antes porque, na versão instalada (2.120.0), o `getSession()` devolve `{ session: null, error: null }` quando a falha de rede ocorre na inicialização e a inicialização do client é one-shot.
+  - Arquivos previstos: `core/services/auth.service.ts` + spec, `features/auth/auth-callback/auth-callback.{ts,html,spec.ts}`
+  - Fecha verde: `npm run test:ci`, `npm run build` e `npm run lint` em `apps/web`
+  - Observação: conferir em `node_modules/@supabase/supabase-js/package.json` a versão 2.120.0 e o comportamento de `getSession()`/tratamento da URL antes de escolher a estratégia de retry (ex.: reter os parâmetros de autenticação da URL antes do consumo e reprocessá-los, ou reidratar a sessão), sem esconder a distinção entre rede e link inválido.
+
+- [ ] **Tarefa 10 — alinhar o PRD da US16 com a spec (CA9–CA11)**
+  - Cobre: CA9, CA10, CA11 (documentação)
+  - Teste primeiro: não há teste automatizado; a conferência é por inspeção — `docs/prd.md` na US16 passa a listar os onze critérios da spec, com CA9 (domínio/link inválido), CA10 (falha/429 ao pedir o link, mantendo o e-mail) e CA11 (`Authorization: Bearer` só na `API_URL`, nunca no ViaCEP) marcados como atendidos, coerentes com `specs/46-us16-entrar-e-criar-conta/spec.md`. Falha antes porque o PRD só tem os oito critérios originais.
+  - Arquivos previstos: `docs/prd.md`
+  - Fecha verde: `npm run test:ci`, `npm run build` e `npm run lint` em `apps/web` (garantir que nada quebrou)
+
 ## Critérios sem tarefa
