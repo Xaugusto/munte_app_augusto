@@ -220,6 +220,7 @@ erDiagram
     RIDE_OFFERS {
         uuid id PK
         uuid driver_id FK "DONO: auth.uid() de quem criou"
+        text driver_email "e-mail de quem criou (a tela mostra o motorista)"
         text direction "outbound | return"
         text neighborhood_id FK
         text pickup_point_id FK "ponto do mesmo bairro"
@@ -235,8 +236,10 @@ Regras, em português (decisão da equipe; o PRD não fixa):
 Tabela	Dono	Ler	Criar	Atualizar	Apagar
 neighborhoods	nenhum (dado de referência)	quem entrou no app	ninguém pelo app (só pelo SQL/painel)	ninguém pelo app	ninguém pelo app
 pickup_points	nenhum (dado de referência)	quem entrou no app	ninguém pelo app	ninguém pelo app	ninguém pelo app
-ride_offers	driver_id	quem entrou no app vê todas as ofertas (a busca da US02 precisa)	quem entrou, e só em nome próprio (driver_id = a própria conta)	só o motorista dono da oferta, e sem trocá-la de dono	só o motorista dono da oferta
+ride_offers	driver_id	quem entrou no app vê todas as ofertas (a busca da US02 precisa)	quem entrou, e só em nome próprio (driver_id = a própria conta e driver_email = o e-mail da própria sessão)	só o motorista dono da oferta, e sem trocá-la de dono nem de e-mail	só o motorista dono da oferta
 Sem login ninguém lê nada: um pedido sem token devolve lista vazia.
+driver_email existe para a tela mostrar o motorista sem mudar: o cartão da busca (US02) mostra o e-mail, e o RideOfferService entrega driver_email no campo driverId do modelo. O dono, para o RLS, continua sendo o driver_id (uuid).
+GRANTs: anon só tem select (sem política, o RLS devolve []); authenticated lê bairros e pontos e tem as quatro operações em ride_offers, limitadas ao dono pelo RLS. Sem GRANT, a REST responde 42501 antes do RLS.
 O banco também confere as regras da US01 (a fechadura, além da placa na tela): total_seats de 1 a 4, available_seats entre 0 e total_seats, notes com até 200 caracteres, direction e status só com os valores do glossário, e o ponto precisa pertencer ao bairro da oferta. "Horário no futuro" continua na tela (um CHECK com now() não é confiável no Postgres).
 7. Padrões Estruturais Cobrados pelos IDs (do checklist.md)
 ID	Padrão Declarado
