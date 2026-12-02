@@ -56,14 +56,6 @@ describe('NeighborhoodService.listar', () => {
     ]);
   });
 
-  it('CA8: sem resposta do servidor (status 0) no GET /neighborhoods vira FalhaDeRedeError', async () => {
-    const resultado = firstValueFrom(service.listar());
-
-    http.expectOne((r) => r.url === `${API_URL}/neighborhoods`).error(new ProgressEvent('error'));
-
-    await expect(resultado).rejects.toBeInstanceOf(FalhaDeRedeError);
-  });
-
   it('CA8: resposta de erro do servidor (500) não vira FalhaDeRedeError e propaga como está', async () => {
     const resultado = firstValueFrom(service.listar());
 

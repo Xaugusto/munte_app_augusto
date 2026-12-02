@@ -3,7 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { API_URL } from '../config/api.config';
 import { Neighborhood, PickupPoint } from '../models/neighborhood';
-import { converterFalhaDeRede } from './falha-de-rede';
 
 // As linhas como o Supabase devolve (snake_case). A tradução para o modelo do app fica aqui,
 // para as telas não mudarem com a troca do json-server pelo Supabase (#47).
@@ -26,7 +25,8 @@ export class NeighborhoodService {
   private readonly http = inject(HttpClient);
 
   // Bairros já com os seus pontos: a REST do Supabase embute pickup_points pela chave estrangeira
-  // neighborhood_id. Sem resposta do servidor, o erro vira FalhaDeRedeError (CA8 da US02).
+  // neighborhood_id. Sem resposta do servidor, o authInterceptor transforma o erro em
+  // FalhaDeRedeError (CA8 da US02; ID23).
   listar(): Observable<Neighborhood[]> {
     return this.http
       .get<LinhaBairro[]>(`${API_URL}/neighborhoods`, {
@@ -35,10 +35,7 @@ export class NeighborhoodService {
           order: 'id.asc',
         },
       })
-      .pipe(
-        map((linhas) => linhas.map(paraBairro)),
-        converterFalhaDeRede(),
-      );
+      .pipe(map((linhas) => linhas.map(paraBairro)));
   }
 }
 

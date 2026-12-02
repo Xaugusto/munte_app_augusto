@@ -57,8 +57,8 @@ Lint / Format	ESLint + @angular-eslint + Prettier	npm run lint / npm run format
 Scripts raiz (package.json na raiz do repo):
 {
   "scripts": {
-    "api": "json-server --watch apps/api/db.json --port 3001",
-    "dev": "concurrently \"npm run api\" \"npm run start --prefix apps/web\"",
+    "dev": "npm run start --prefix apps/web",
+    "start": "npm run start --prefix apps/web",
     "test": "npm run test --prefix apps/web",
     "test:ci": "npm run test:ci --prefix apps/web",
     "e2e": "npm run e2e --prefix apps/web",
@@ -72,8 +72,9 @@ Monorepo (raiz)
 /
 ├── apps/
 │   ├── web/                 # Angular 20+ standalone app
-│   └── api/                 # Vazia — reservada para API real futura
-│       └── db.json          # json-server MVP (Entrega 2)
+│   └── api/                 # Vazia — reservada para API real futura (o db.json do json-server saiu na #47)
+├── supabase/
+│   └── schema.sql           # tabelas, CHECKs, RLS, GRANTs e dados de exemplo (Seção 6.1)
 ├── docs/
 │   ├── prd.md
 │   ├── design-tokens.md
@@ -298,7 +299,7 @@ Data	Versão	O que mudou
 2026-11-30	1.6.0	Atividade 14 (Supabase Auth): @supabase/supabase-js na Seção 1; Supabase Auth entra na Seção 2 com 2.1 (sessão, guard, interceptor) e 2.2 (URL/chave publicável em environments; sb_secret_ fora do repo e do front); ID13, ID19, ID21, ID22, ID23 e ID28 alinhados (token só na API_URL, nunca no ViaCEP; guard espera a sessão); regras de migração de dados x login separadas nas Seções 2 e 8; magicLinks e munte.sessao marcados como provisórios; pendências: SMTP próprio e restrição de domínio no Supabase
 2026-11-30	1.7.0	US16 (#46): Supabase Auth implementado; removidos MagicLink (glossário e ER), coleção magicLinks e munte.sessao (Seção 8); sessão mantida pelo supabase-js e encapsulada no AuthService
 2026-12-01	1.8.0	Atividade 15, passo 1: decisão de usar HttpClient direto na REST do Supabase para os dados, com o supabase-js só no login (Seção 2.1); tabelas neighborhoods, pickup_points e ride_offers, dono e regras por linha em português (Seção 6.1); supabase/schema.sql; ID22 alinhado à REST
-2026-12-01	1.9.0	Atividade 15, passo 3 (#47): services de dados na REST do Supabase (API_URL = <projeto>/rest/v1); authInterceptor põe apikey e token só no Supabase e trata 401 (vai para /entrar) e status 0 (FalhaDeRedeError); driver_email em ride_offers para a tela mostrar o motorista; json-server, db.json e o script api removidos (Seções 2, 6.1, 8 e 9; ID22)
+2026-12-01	1.9.0	Atividade 15, passo 3 (#47): services de dados na REST do Supabase (API_URL = <projeto>/rest/v1); authInterceptor põe apikey e token só no Supabase e trata 401 (vai para /entrar) e status 0 (FalhaDeRedeError); driver_email em ride_offers para a tela mostrar o motorista; json-server, db.json e o script api removidos (Seções 2, 3, 4, 6.1, 8 e 9; ID22 e ID23)
 
 
 Próximo passo: /utf-setup — o aluno lê fora do chat; o commit é dele.

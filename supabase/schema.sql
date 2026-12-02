@@ -51,8 +51,21 @@ create table if not exists public.ride_offers (
 );
 
 -- Para bancos criados antes desta coluna existir (o create table acima não altera tabela já criada).
+-- Pelo SQL Editor não há usuário logado: auth.jwt() vale null. Por isso a coluna entra sem
+-- NOT NULL, as ofertas antigas recebem o e-mail do dono (auth.users) e só então vêm o default e o
+-- NOT NULL. Em banco novo ou já migrado, os três comandos não mudam nada.
 alter table public.ride_offers
-  add column if not exists driver_email text not null default (auth.jwt() ->> 'email');
+  add column if not exists driver_email text;
+
+update public.ride_offers o
+   set driver_email = u.email
+  from auth.users u
+ where o.driver_id = u.id
+   and o.driver_email is null;
+
+alter table public.ride_offers
+  alter column driver_email set default (auth.jwt() ->> 'email'),
+  alter column driver_email set not null;
 
 create index if not exists ride_offers_busca_idx
   on public.ride_offers (direction, neighborhood_id, departure_time);

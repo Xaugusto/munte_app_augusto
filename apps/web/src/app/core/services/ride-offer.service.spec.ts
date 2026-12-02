@@ -188,14 +188,6 @@ describe('RideOfferService.buscar', () => {
     expect(await resultado).toEqual([oferta('3', '2026-11-29T12:01:00.000Z')]);
   });
 
-  it('CA8: sem resposta do servidor (status 0) vira FalhaDeRedeError', async () => {
-    const resultado = firstValueFrom(service.buscar({ direction: 'return', neighborhoodId: '2' }));
-
-    http.expectOne((r) => r.url === URL_OFERTAS).error(new ProgressEvent('error'));
-
-    await expect(resultado).rejects.toBeInstanceOf(FalhaDeRedeError);
-  });
-
   it('CA8: resposta de erro do servidor (500) não vira FalhaDeRedeError e propaga como está', async () => {
     const resultado = firstValueFrom(service.buscar({ direction: 'return', neighborhoodId: '2' }));
 
@@ -264,14 +256,6 @@ describe('RideOfferService.criar', () => {
       availableSeats: 3,
       notes: 'Espero 5 minutos',
     });
-  });
-
-  it('CA11: sem resposta do servidor (status 0) vira FalhaDeRedeError', async () => {
-    const resultado = firstValueFrom(service.criar(NOVA));
-
-    http.expectOne(URL_OFERTAS).error(new ProgressEvent('error'));
-
-    await expect(resultado).rejects.toBeInstanceOf(FalhaDeRedeError);
   });
 
   it('CA11: resposta de erro do servidor (500) não vira FalhaDeRedeError e propaga como está', async () => {

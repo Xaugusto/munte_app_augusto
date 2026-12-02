@@ -11,7 +11,6 @@ import {
   RideOfferDetalhada,
   RideOfferStatus,
 } from '../models/ride-offer';
-import { converterFalhaDeRede } from './falha-de-rede';
 
 const URL_OFERTAS = `${API_URL}/ride_offers`;
 
@@ -49,8 +48,8 @@ export class RideOfferService {
 
   // A oferta nasce "Disponível", com todas as vagas livres. O motorista (driver_id), o e-mail dele
   // (driver_email), o id e o created_at são preenchidos pelo banco a partir do token, e o RLS
-  // confere que são os de quem está logado. Sem resposta do servidor (status 0), o erro vira
-  // FalhaDeRedeError (CA11); os demais propagam como estão.
+  // confere que são os de quem está logado. Sem resposta do servidor (status 0), o authInterceptor
+  // transforma o erro em FalhaDeRedeError (CA11; ID23).
   criar(nova: NovaRideOffer): Observable<RideOffer> {
     const corpo = {
       direction: nova.direction,
@@ -64,10 +63,7 @@ export class RideOfferService {
     };
     return this.http
       .post<LinhaOferta[]>(URL_OFERTAS, corpo, { headers: { Prefer: 'return=representation' } })
-      .pipe(
-        map(([criada]) => paraOferta(criada)),
-        converterFalhaDeRede(),
-      );
+      .pipe(map(([criada]) => paraOferta(criada)));
   }
 
   // A oferta já com o bairro e o ponto (embutidos pelas chaves estrangeiras). Oferta inexistente
@@ -95,7 +91,7 @@ export class RideOfferService {
   // As ofertas "Disponível" do sentido e do bairro, só de horário futuro e em ordem de horário,
   // filtradas pelo banco. O filtro de horário se repete aqui, para nada que já passou chegar à
   // tela mesmo que o relógio do servidor e o do navegador difiram. Sem resposta do servidor, o
-  // erro vira FalhaDeRedeError (CA8 da US02).
+  // authInterceptor transforma o erro em FalhaDeRedeError (CA8 da US02; ID23).
   buscar(filtro: FiltroBusca): Observable<RideOffer[]> {
     return this.http
       .get<LinhaOferta[]>(URL_OFERTAS, {
@@ -114,7 +110,6 @@ export class RideOfferService {
             .map(paraOferta)
             .filter((oferta) => Date.parse(oferta.departureTime) > Date.now()),
         ),
-        converterFalhaDeRede(),
       );
   }
 }
