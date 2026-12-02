@@ -1,5 +1,8 @@
-// TODO #47: URL do json-server (MVP); na Entrega 3 os dados passam ao Supabase.
-export const API_URL = 'http://localhost:3001';
+import { environment } from '../../../environments/environment';
+
+// API REST do Supabase (PostgREST): cada tabela é /rest/v1/<tabela>. Os services falam com ela
+// pelo HttpClient, para toda requisição passar pelo authInterceptor (architecture.md §2.1).
+export const API_URL = `${environment.supabase.url}/rest/v1`;
 
 // API pública do ViaCEP, que dá o endereço de um CEP.
 export const VIACEP_URL = 'https://viacep.com.br/ws';
