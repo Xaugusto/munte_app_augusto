@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { confirmarDescarteGuard } from './core/guards/confirmar-descarte.guard';
+import { rideOfferResolver } from './core/resolvers/ride-offer.resolver';
 import { Shell } from './shared/components/shell/shell';
 
 export const routes: Routes = [
@@ -45,6 +46,8 @@ export const routes: Routes = [
             (m) => m.RideOfferDetail,
           ),
         canActivate: [authGuard],
+        // A oferta chega pronta ao input `oferta` da tela; a inexistente nem abre a tela (CA8).
+        resolve: { oferta: rideOfferResolver },
       },
       // Sem authGuard: quem não entrou também pode abrir um endereço que não existe.
       {

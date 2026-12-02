@@ -216,19 +216,15 @@ describe('RideOfferDetail (tela da oferta)', () => {
     expect(raiz.textContent).not.toContain('Oferta publicada.');
   });
 
-  it('CA14: id desconhecido mostra "Oferta não encontrada." com link para a tela Início', async () => {
+  it('US17 CA8: id de oferta inexistente leva à página não encontrada, sem abrir os detalhes', async () => {
     buscarPorId.mockReturnValue(of(null));
 
     const raiz = await abrir('/ofertas/999');
 
     expect(buscarPorId).toHaveBeenCalledWith('999');
-    expect(raiz.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-      'Oferta não encontrada.',
-    );
-    const link = Array.from(raiz.querySelectorAll('a')).find(
-      (a) => a.getAttribute('href') === '/inicio',
-    );
-    expect(link, 'link para /inicio').toBeTruthy();
-    expect(raiz.querySelector('dl')).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/pagina-nao-encontrada');
+    expect(raiz.querySelector('h1')?.textContent?.trim()).toBe('Página não encontrada');
+    expect(raiz.querySelector('app-ride-offer-detail')).toBeNull();
+    expect(raiz.textContent).not.toContain('Oferta não encontrada.');
   });
 });

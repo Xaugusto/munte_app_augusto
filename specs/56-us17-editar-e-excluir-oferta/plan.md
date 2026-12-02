@@ -41,7 +41,7 @@
   - Teste primeiro: `pagina-nao-encontrada.spec.ts` prova, com as rotas reais, que `/qualquer-coisa` e `/pagina-nao-encontrada` mostram "Página não encontrada", a frase da spec e o link "Voltar para o Início" para `/inicio`, dentro da casca. Falha antes porque não há rota coringa nem a página.
   - Arquivos previstos: `features/nao-encontrada/pagina-nao-encontrada.{ts,html,spec.ts}`, `app.routes.ts`
 
-- [ ] **Tarefa 2 — buscar a oferta antes de abrir os detalhes, e levar a oferta inexistente para a página não encontrada**
+- [x] **Tarefa 2 — buscar a oferta antes de abrir os detalhes, e levar a oferta inexistente para a página não encontrada**
   - Cobre: CA8
   - Teste primeiro: `ride-offer.resolver.spec.ts` prova que, com a oferta, o resolver a devolve e, com `null`, devolve um redirecionamento para `/pagina-nao-encontrada`; `ride-offer-detail.spec.ts` prova, com as rotas reais, que `/ofertas/<id inexistente>` termina em `/pagina-nao-encontrada` e que os detalhes continuam mostrando a oferta existente. Falha antes porque não há resolver e a tela mostra "Oferta não encontrada.".
   - Arquivos previstos: `core/resolvers/ride-offer.resolver.{ts,spec.ts}`, `features/driver/ride-offer-detail/ride-offer-detail.{ts,html,spec.ts}`, `app.routes.ts`, `features/driver/ride-offer-form/ride-offer-form.spec.ts` (o service falso passa a devolver uma oferta em `buscarPorId`, porque com o resolver o `null` leva à página não encontrada)

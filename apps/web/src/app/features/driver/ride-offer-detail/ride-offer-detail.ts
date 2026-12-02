@@ -1,13 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, input } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { Observable, catchError, filter, map, of, startWith, switchMap } from 'rxjs';
+import { Observable, catchError, map, of, startWith, switchMap } from 'rxjs';
 import { PONTO_NA_FACULDADE } from '../../../core/config/api.config';
 import { Endereco } from '../../../core/models/endereco';
 import { RideOfferDetalhada } from '../../../core/models/ride-offer';
 import { EnderecoService } from '../../../core/services/endereco.service';
-import { RideOfferService } from '../../../core/services/ride-offer.service';
 
 type EstadoDoEndereco =
   | { estado: 'sem-cep' }
@@ -17,29 +15,21 @@ type EstadoDoEndereco =
 
 @Component({
   selector: 'app-ride-offer-detail',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe],
   templateUrl: './ride-offer-detail.html',
 })
 export class RideOfferDetail {
-  private readonly rideOfferService = inject(RideOfferService);
   private readonly enderecoService = inject(EnderecoService);
 
-  // Parâmetro :id da rota e ?publicada da URL, via withComponentInputBinding().
-  readonly id = input.required<string>();
+  // A oferta, buscada pelo rideOfferResolver antes de a tela abrir, e ?publicada da URL, via
+  // withComponentInputBinding(). Oferta inexistente não chega aqui: vai à página não encontrada.
+  readonly oferta = input.required<RideOfferDetalhada>();
   readonly publicada = input<string>();
-
-  // undefined: ainda buscando; null: a oferta não existe (CA14).
-  protected readonly oferta = toSignal(
-    toObservable(this.id).pipe(switchMap((id) => this.rideOfferService.buscarPorId(id))),
-  );
 
   // Endereço do ponto de encontro, consultado pelo CEP assim que a oferta chega. Fica à parte
   // da oferta: o restante dos detalhes não espera por ele.
   protected readonly endereco = toSignal(
-    toObservable(this.oferta).pipe(
-      filter((oferta): oferta is RideOfferDetalhada => !!oferta),
-      switchMap((oferta) => this.enderecoDoPonto(oferta)),
-    ),
+    toObservable(this.oferta).pipe(switchMap((oferta) => this.enderecoDoPonto(oferta))),
   );
 
   protected readonly pontoNaFaculdade = PONTO_NA_FACULDADE;
