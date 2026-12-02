@@ -46,7 +46,7 @@
   - Teste primeiro: `ride-offer.resolver.spec.ts` prova que, com a oferta, o resolver a devolve e, com `null`, devolve um redirecionamento para `/pagina-nao-encontrada`; `ride-offer-detail.spec.ts` prova, com as rotas reais, que `/ofertas/<id inexistente>` termina em `/pagina-nao-encontrada` e que os detalhes continuam mostrando a oferta existente. Falha antes porque não há resolver e a tela mostra "Oferta não encontrada.".
   - Arquivos previstos: `core/resolvers/ride-offer.resolver.{ts,spec.ts}`, `features/driver/ride-offer-detail/ride-offer-detail.{ts,html,spec.ts}`, `app.routes.ts`, `features/driver/ride-offer-form/ride-offer-form.spec.ts` (o service falso passa a devolver uma oferta em `buscarPorId`, porque com o resolver o `null` leva à página não encontrada)
 
-- [ ] **Tarefa 3 — atualizar e apagar a oferta no Supabase, só o dono e só oferta futura**
+- [x] **Tarefa 3 — atualizar e apagar a oferta no Supabase, só o dono e só oferta futura**
   - Cobre: CA6, CA7 (no banco)
   - Teste primeiro: `ride-offer.service.spec.ts` prova que `atualizar` faz `PATCH /ride_offers?id=eq.<id>` com o corpo em snake_case (vagas disponíveis = total) e devolve a oferta, que `apagar` faz `DELETE ?id=eq.<id>`, e que `[]` (recusa do RLS) vira `OfertaNaoAlteradaError` nos dois. Falha antes porque os métodos não existem. O `schema.sql` ganha `departure_time > now()` nas políticas de UPDATE e DELETE (conferido à mão no SQL Editor e na prova com duas contas).
   - Arquivos previstos: `core/models/ride-offer.ts`, `core/services/ride-offer.service.{ts,spec.ts}`, `supabase/schema.sql`

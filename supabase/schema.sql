@@ -6,7 +6,8 @@
 -- Regras, em português (Seção 6.1):
 --   neighborhoods / pickup_points: quem entrou no app lê; ninguém cria, muda ou apaga pelo app.
 --   ride_offers: quem entrou vê todas as ofertas; cria só em nome próprio;
---                só o motorista dono atualiza (sem trocar o dono) e apaga.
+--                só o motorista dono atualiza (sem trocar o dono) e apaga, e só enquanto
+--                o horário da oferta não passou (RN16; o histórico não é alterado nem apagado).
 --   Sem login: ninguém lê nada.
 
 -- ---------------------------------------------------------------------------
@@ -109,23 +110,31 @@ create policy "motorista publica só em nome próprio"
     and driver_email = (select auth.jwt() ->> 'email')
   );
 
--- ride_offers: só o dono atualiza, e a linha continua sendo dele depois da mudança.
+-- ride_offers: só o dono atualiza, só oferta cujo horário não passou (RN16, US17 CA7), e a linha
+-- continua sendo dele depois da mudança. Pedido recusado não dá erro: a REST devolve [].
 drop policy if exists "só o motorista atualiza a sua oferta" on public.ride_offers;
 create policy "só o motorista atualiza a sua oferta"
   on public.ride_offers for update
   to authenticated
-  using (driver_id = (select auth.uid()))
+  using (
+    driver_id = (select auth.uid())
+    and departure_time > now()
+  )
   with check (
     driver_id = (select auth.uid())
     and driver_email = (select auth.jwt() ->> 'email')
   );
 
--- ride_offers: só o dono apaga.
+-- ride_offers: só o dono apaga, e só oferta cujo horário não passou (RN16, US17 CA7).
+-- Pedido recusado não dá erro: a REST devolve [].
 drop policy if exists "só o motorista apaga a sua oferta" on public.ride_offers;
 create policy "só o motorista apaga a sua oferta"
   on public.ride_offers for delete
   to authenticated
-  using (driver_id = (select auth.uid()));
+  using (
+    driver_id = (select auth.uid())
+    and departure_time > now()
+  );
 
 -- Sem login (papel anon): nenhuma política para anon = nenhuma linha visível.
 

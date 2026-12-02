@@ -5,6 +5,7 @@ import { API_URL } from '../config/api.config';
 import { Neighborhood, PickupPoint } from '../models/neighborhood';
 import {
   FiltroBusca,
+  MudancaDaOferta,
   NovaRideOffer,
   RideDirection,
   RideOffer,
@@ -13,6 +14,15 @@ import {
 } from '../models/ride-offer';
 
 const URL_OFERTAS = `${API_URL}/ride_offers`;
+
+// O banco recusou a mudança: com o RLS, um PATCH ou DELETE que não pode tocar na linha não dá
+// erro, o Supabase devolve [] (quem pede não é o dono, o horário já passou ou a oferta não existe).
+export class OfertaNaoAlteradaError extends Error {
+  constructor() {
+    super('A oferta não foi alterada.');
+    this.name = 'OfertaNaoAlteradaError';
+  }
+}
 
 // As linhas como o Supabase devolve (snake_case). A tradução para o modelo do app fica aqui,
 // para as telas não mudarem com a troca do json-server pelo Supabase (#47).
@@ -66,6 +76,37 @@ export class RideOfferService {
       .pipe(map(([criada]) => paraOferta(criada)));
   }
 
+  // Troca horário, vagas e observações. Sem solicitações (US03), as vagas disponíveis passam a ser
+  // o novo total (US17 CA2). Só o dono e só oferta futura: o RLS recusa o resto (CA6, CA7).
+  atualizar(id: string, mudanca: MudancaDaOferta): Observable<RideOffer> {
+    const corpo = {
+      departure_time: mudanca.departureTime,
+      total_seats: mudanca.totalSeats,
+      available_seats: mudanca.totalSeats,
+      notes: mudanca.notes,
+    };
+    return this.http
+      .patch<LinhaOferta[]>(URL_OFERTAS, corpo, {
+        params: { id: `eq.${id}` },
+        headers: { Prefer: 'return=representation' },
+      })
+      .pipe(map((linhas) => paraOferta(unicaAlterada(linhas))));
+  }
+
+  // Apaga a oferta. Só o dono e só oferta futura: o RLS recusa o resto (CA6, CA7).
+  apagar(id: string): Observable<void> {
+    return this.http
+      .delete<LinhaOferta[]>(URL_OFERTAS, {
+        params: { id: `eq.${id}` },
+        headers: { Prefer: 'return=representation' },
+      })
+      .pipe(
+        map((linhas) => {
+          unicaAlterada(linhas);
+        }),
+      );
+  }
+
   // A oferta já com o bairro e o ponto (embutidos pelas chaves estrangeiras). Oferta inexistente
   // (lista vazia) ou id que não é uuid (400, código 22P02 do Postgres) vira null (CA14).
   buscarPorId(id: string): Observable<RideOfferDetalhada | null> {
@@ -112,6 +153,15 @@ export class RideOfferService {
         ),
       );
   }
+}
+
+// A linha que o banco alterou ou apagou; nenhuma ([]) é a recusa do RLS.
+function unicaAlterada(linhas: LinhaOferta[]): LinhaOferta {
+  const [linha] = linhas;
+  if (!linha) {
+    throw new OfertaNaoAlteradaError();
+  }
+  return linha;
 }
 
 // driverId recebe o e-mail: o cartão da busca mostra o motorista assim (architecture.md §6.1).

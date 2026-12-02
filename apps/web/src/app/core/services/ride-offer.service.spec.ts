@@ -3,9 +3,14 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../config/api.config';
-import { NovaRideOffer, RideOffer, RideOfferDetalhada } from '../models/ride-offer';
+import {
+  MudancaDaOferta,
+  NovaRideOffer,
+  RideOffer,
+  RideOfferDetalhada,
+} from '../models/ride-offer';
 import { FalhaDeRedeError } from './auth.service';
-import { RideOfferService } from './ride-offer.service';
+import { OfertaNaoAlteradaError, RideOfferService } from './ride-offer.service';
 
 const URL_OFERTAS = `${API_URL}/ride_offers`;
 
@@ -269,5 +274,103 @@ describe('RideOfferService.criar', () => {
     expect(erro).toBeInstanceOf(HttpErrorResponse);
     expect(erro).not.toBeInstanceOf(FalhaDeRedeError);
     expect((erro as HttpErrorResponse).status).toBe(500);
+  });
+});
+
+describe('RideOfferService.atualizar', () => {
+  const MUDANCA: MudancaDaOferta = {
+    departureTime: '2026-12-02T22:00:00.000Z',
+    totalSeats: 4,
+    notes: 'Saio do bloco A',
+  };
+
+  let service: RideOfferService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(RideOfferService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+  });
+
+  it('CA2/CA6: faz PATCH /ride_offers?id=eq.<id> em snake_case, vagas disponíveis = vagas, e devolve a oferta', async () => {
+    const resultado = firstValueFrom(service.atualizar('7', MUDANCA));
+
+    const req = http.expectOne((r) => r.url === URL_OFERTAS);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.params.get('id')).toBe('eq.7');
+    expect(req.request.headers.get('Prefer')).toBe('return=representation');
+    expect(req.request.body).toStrictEqual({
+      departure_time: '2026-12-02T22:00:00.000Z',
+      total_seats: 4,
+      available_seats: 4,
+      notes: 'Saio do bloco A',
+    });
+
+    req.flush([
+      linha('7', '2026-12-02T22:00:00+00:00', {
+        total_seats: 4,
+        available_seats: 4,
+        notes: 'Saio do bloco A',
+      }),
+    ]);
+
+    expect(await resultado).toEqual<RideOffer>({
+      ...oferta('7', '2026-12-02T22:00:00+00:00'),
+      totalSeats: 4,
+      availableSeats: 4,
+      notes: 'Saio do bloco A',
+    });
+  });
+
+  it('CA6/CA7: nenhuma linha alterada ([] do RLS: não é o dono, já passou ou não existe) vira OfertaNaoAlteradaError', async () => {
+    const resultado = firstValueFrom(service.atualizar('7', MUDANCA));
+
+    http.expectOne((r) => r.url === URL_OFERTAS).flush([]);
+
+    await expect(resultado).rejects.toBeInstanceOf(OfertaNaoAlteradaError);
+  });
+});
+
+describe('RideOfferService.apagar', () => {
+  let service: RideOfferService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(RideOfferService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+  });
+
+  it('CA5/CA6: faz DELETE /ride_offers?id=eq.<id> e termina sem erro quando a linha é apagada', async () => {
+    const resultado = firstValueFrom(service.apagar('7'));
+
+    const req = http.expectOne((r) => r.url === URL_OFERTAS);
+    expect(req.request.method).toBe('DELETE');
+    expect(req.request.params.get('id')).toBe('eq.7');
+    expect(req.request.headers.get('Prefer')).toBe('return=representation');
+    req.flush([linha('7', '2026-12-02T22:00:00+00:00')]);
+
+    await expect(resultado).resolves.toBeUndefined();
+  });
+
+  it('CA6/CA7: nenhuma linha apagada ([] do RLS: não é o dono, já passou ou não existe) vira OfertaNaoAlteradaError', async () => {
+    const resultado = firstValueFrom(service.apagar('7'));
+
+    http.expectOne((r) => r.url === URL_OFERTAS).flush([]);
+
+    await expect(resultado).rejects.toBeInstanceOf(OfertaNaoAlteradaError);
   });
 });
