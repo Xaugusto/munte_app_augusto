@@ -36,7 +36,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — mostrar a página não encontrada para endereço desconhecido**
+- [x] **Tarefa 1 — mostrar a página não encontrada para endereço desconhecido**
   - Cobre: CA9
   - Teste primeiro: `pagina-nao-encontrada.spec.ts` prova, com as rotas reais, que `/qualquer-coisa` e `/pagina-nao-encontrada` mostram "Página não encontrada", a frase da spec e o link "Voltar para o Início" para `/inicio`, dentro da casca. Falha antes porque não há rota coringa nem a página.
   - Arquivos previstos: `features/nao-encontrada/pagina-nao-encontrada.{ts,html,spec.ts}`, `app.routes.ts`

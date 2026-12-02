@@ -46,6 +46,23 @@ export const routes: Routes = [
           ),
         canActivate: [authGuard],
       },
+      // Sem authGuard: quem não entrou também pode abrir um endereço que não existe.
+      {
+        path: 'pagina-nao-encontrada',
+        loadComponent: () =>
+          import('./features/nao-encontrada/pagina-nao-encontrada').then(
+            (m) => m.PaginaNaoEncontrada,
+          ),
+      },
+      // A rota coringa fica por último: ela casa com qualquer endereço, então toda rota
+      // declarada depois dela nunca seria alcançada.
+      {
+        path: '**',
+        loadComponent: () =>
+          import('./features/nao-encontrada/pagina-nao-encontrada').then(
+            (m) => m.PaginaNaoEncontrada,
+          ),
+      },
     ],
   },
 ];
