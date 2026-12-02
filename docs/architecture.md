@@ -1,7 +1,7 @@
 🏗️ Architecture Decision Record (ADR) — Caronas UTFPR
 Projeto: Caronas UTFPR
 
-Versão: 1.8.0 · Supabase Auth + tabelas do app no Supabase Postgres (RLS)
+Versão: 1.9.0 · dados do app no Supabase Postgres (REST + RLS); json-server removido
 
 Última atualização: 2026-12-01
 🤖 Este documento é a régua técnica do semestre. O /utf-setup, os implementadores e os revisores consultam aqui. Dependência que não estiver aqui não entra no projeto.
@@ -23,7 +23,7 @@ Biblioteca de Autenticação	@supabase/supabase-js — client de Auth (signInWit
 
 2. Fonte de Dados — Por Fase
 Fase	Tecnologia	Localização	Observação
-MVP (Entrega 2)	json-server	apps/api/db.json	API fake local na porta 3001 — permanece como fonte dos dados do app
+MVP (Entrega 2)	json-server	apps/api/db.json	API fake local na porta 3001 — removida na Atividade 15 (#47): os dados passaram ao Supabase Postgres
 Agora (Atividade 14)	Supabase Auth	Cloud (projeto Supabase da equipe)	Contas e sessão por link de confirmação, via @supabase/supabase-js; os dados do app continuam no json-server
 Todas as fases	ViaCEP (API pública)	https://viacep.com.br/ws/<cep>/json/	Só leitura: endereço do ponto de encontro pelo CEP (US15, ID20), pelo EnderecoService — nunca recebe token
 Entrega 3	Supabase (BaaS)	Cloud (projeto Supabase da equipe)	Postgres real + Realtime; o Auth é adotado a partir da Atividade 14
@@ -57,8 +57,8 @@ Lint / Format	ESLint + @angular-eslint + Prettier	npm run lint / npm run format
 Scripts raiz (package.json na raiz do repo):
 {
   "scripts": {
-    "api": "json-server --watch apps/api/db.json --port 3001",
-    "dev": "concurrently \"npm run api\" \"npm run start --prefix apps/web\"",
+    "dev": "npm run start --prefix apps/web",
+    "start": "npm run start --prefix apps/web",
     "test": "npm run test --prefix apps/web",
     "test:ci": "npm run test:ci --prefix apps/web",
     "e2e": "npm run e2e --prefix apps/web",
@@ -72,14 +72,15 @@ Monorepo (raiz)
 /
 ├── apps/
 │   ├── web/                 # Angular 20+ standalone app
-│   └── api/                 # Vazia — reservada para API real futura
-│       └── db.json          # json-server MVP (Entrega 2)
+│   └── api/                 # Vazia — reservada para API real futura (o db.json do json-server saiu na #47)
+├── supabase/
+│   └── schema.sql           # tabelas, CHECKs, RLS, GRANTs e dados de exemplo (Seção 6.1)
 ├── docs/
 │   ├── prd.md
 │   ├── design-tokens.md
 │   ├── architecture.md
 │   └── checklist.md
-├── package.json             # Scripts raiz (concurrently api + web)
+├── package.json             # Scripts raiz (start, test, lint, e2e)
 └── README.md
 Organização interna — apps/web/src/app/
 apps/web/src/app/
@@ -220,6 +221,7 @@ erDiagram
     RIDE_OFFERS {
         uuid id PK
         uuid driver_id FK "DONO: auth.uid() de quem criou"
+        text driver_email "e-mail de quem criou (a tela mostra o motorista)"
         text direction "outbound | return"
         text neighborhood_id FK
         text pickup_point_id FK "ponto do mesmo bairro"
@@ -235,8 +237,10 @@ Regras, em português (decisão da equipe; o PRD não fixa):
 Tabela	Dono	Ler	Criar	Atualizar	Apagar
 neighborhoods	nenhum (dado de referência)	quem entrou no app	ninguém pelo app (só pelo SQL/painel)	ninguém pelo app	ninguém pelo app
 pickup_points	nenhum (dado de referência)	quem entrou no app	ninguém pelo app	ninguém pelo app	ninguém pelo app
-ride_offers	driver_id	quem entrou no app vê todas as ofertas (a busca da US02 precisa)	quem entrou, e só em nome próprio (driver_id = a própria conta)	só o motorista dono da oferta, e sem trocá-la de dono	só o motorista dono da oferta
+ride_offers	driver_id	quem entrou no app vê todas as ofertas (a busca da US02 precisa)	quem entrou, e só em nome próprio (driver_id = a própria conta e driver_email = o e-mail da própria sessão)	só o motorista dono da oferta, e sem trocá-la de dono nem de e-mail	só o motorista dono da oferta
 Sem login ninguém lê nada: um pedido sem token devolve lista vazia.
+driver_email existe para a tela mostrar o motorista sem mudar: o cartão da busca (US02) mostra o e-mail, e o RideOfferService entrega driver_email no campo driverId do modelo. O dono, para o RLS, continua sendo o driver_id (uuid).
+GRANTs: anon só tem select (sem política, o RLS devolve []); authenticated lê bairros e pontos e tem as quatro operações em ride_offers, limitadas ao dono pelo RLS. Sem GRANT, a REST responde 42501 antes do RLS.
 O banco também confere as regras da US01 (a fechadura, além da placa na tela): total_seats de 1 a 4, available_seats entre 0 e total_seats, notes com até 200 caracteres, direction e status só com os valores do glossário, e o ponto precisa pertencer ao bairro da oferta. "Horário no futuro" continua na tela (um CHECK com now() não é confiável no Postgres).
 7. Padrões Estruturais Cobrados pelos IDs (do checklist.md)
 ID	Padrão Declarado
@@ -258,8 +262,8 @@ ID18	Rotas aninhadas (child routes) — a casca Shell (shared/components/shell/,
 ID19	Functional Guards + Resolvers — authGuard: CanActivateFn aguarda a restauração inicial da sessão pelo AuthService (supabase-js) antes de decidir: com sessão válida libera a rota; sem sessão, redireciona para /entrar e exige novo link (US13). Ligado na rota com canActivate: [authGuard]. Guard de saída: confirmarDescarteGuard: CanDeactivateFn<PodeSair> = (tela) => tela.podeSair() || window.confirm(...) — ligado com canDeactivate: [confirmarDescarteGuard]; PodeSair mora em core/guards/ para o guard não importar features/. Resolver: rideResolver = () => inject(RideService).getById(inject(ActivatedRoute).snapshot.params['id']);.
 ID20	Requisições GET assíncronas a uma API pública — EnderecoService.buscarPorCep(cep) faz this.http.get(`${VIACEP_URL}/${cep}/json/`) no ViaCEP e devolve Observable<Endereco | null> ({ "erro": "true" } vira null); a tela de detalhes da oferta o consome com toSignal(toObservable(oferta).pipe(switchMap(...))), com startWith (carregando) e catchError (indisponível) dentro do switchMap.
 ID21	Auth por link com Supabase Auth — AuthService encapsula @supabase/supabase-js: signInWithOtp({ email, options: { emailRedirectTo } }), retorno pelo link, getSession(), onAuthStateChange() e estado via signals (autenticado(), accessToken()). Sem senha e sem cadastro manual: "Criar conta" é o primeiro acesso pelo link. Somente @alunos.utfpr.edu.br; link válido por 1 hora; expirado/inválido bloqueia e permite pedir outro; falha de rede informa o erro e permite tentar de novo. Sessão expirada em rota protegida exige novo link (US13). Token enviado pelo interceptor só à API_URL e só com sessão ativa.
-ID22	CRUD no BaaS — os Services expõem criar, buscar/listar, atualizar e apagar mapeando para a API REST do Supabase via HttpClient: GET /rest/v1/<tabela>?select=... (com filtros eq.), POST (Prefer: return=representation), PATCH ?id=eq.<id> e DELETE ?id=eq.<id>. O supabase-js não é usado para dados (Seção 2.1). Até a troca (Issue #47), os mesmos Services falam com o json-server em API_URL.
-ID23	Functional Interceptors — authInterceptor = (req, next) => { const token = inject(AuthService).accessToken(); const authed = token && req.url.startsWith(API_URL) ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req; return next(authed); }; errorInterceptor centraliza toast + log + retry policy das requisições HttpClient. Token nunca é anexado às chamadas do ViaCEP. As chamadas do supabase-js não passam pelo HttpClient: a falha de envio do link é tratada no AuthService (US12 CA6).
+ID22	CRUD no BaaS — os Services expõem criar, buscar/listar, atualizar e apagar mapeando para a API REST do Supabase via HttpClient: GET /rest/v1/<tabela>?select=... (com filtros eq.), POST (Prefer: return=representation), PATCH ?id=eq.<id> e DELETE ?id=eq.<id>. O supabase-js não é usado para dados (Seção 2.1). Desde a #47, API_URL é <url do projeto>/rest/v1 e o json-server saiu do repositório.
+ID23	Functional Interceptors — authInterceptor: só para requisições a API_URL (<projeto>/rest/v1): na ida, setHeaders { apikey: <chave publicável>, Authorization: Bearer <token> (só com sessão) }; na volta, catchError centraliza os erros: 401 leva a /entrar (router.navigateByUrl) e status 0 vira FalhaDeRedeError (mensagem compreensível na tela). O ViaCEP e outros serviços passam sem cabeçalho nem tratamento. As chamadas do supabase-js (login) não passam pelo HttpClient: a falha de envio do link é tratada no AuthService (US12 CA6).
 ID24	Formulários Reativos + Validação — FormBuilder + Validators + model() binding. Botão submit: [disabled]="form.invalid || enviando()" (enviando é o signal do envio em andamento; a mensagem só aparece depois de tocar, por isso o formulário intocado não precisa de form.pristine). Mensagens de erro via @if (control.invalid && control.touched) { @for (err of control.errors | keyvalue; track err.key) { {{ errorMessages[err.key] }} } }
 ID25	toSignal() / toObservable() — ponte RxJS ↔ Signals: offersSignal = toSignal(this.http.get<Offer[]>('/offers'), { initialValue: [] }); — obs$ = toObservable(someSignal);
 ID26	Gitflow — branches main (produção) e develop (integração). Features em feature/* a partir de develop, PR para develop. Release/hotfix conforme Gitflow padrão.
@@ -270,6 +274,7 @@ ID29–ID33	IA-Assisted SDD — Issues no GitHub Projects (Kanban). PRD → Arch
 8. Contrato dos Dados
 Fase	Onde Mora	Formato
 MVP (Entrega 2)	apps/api/db.json	JSON estruturado espelhando o ER acima (arrays por entidade: users, vehicles, rideOffers, rideRequests, neighborhoods, pickupPoints, notifications). A sessão do aluno é mantida pelo supabase-js e encapsulada no AuthService (US16, #46); não há mais a chave munte.sessao nem a coleção magicLinks. O último filtro da busca fica no localStorage deste navegador (chave munte.filtroBusca, { direction, neighborhoodId }), e não na conta do aluno. rideOffers nasce vazia (o json-server só cria a rota para chaves existentes); neighborhoods e pickupPoints têm dados de exemplo até a #35 (os pickupPoints com CEPs reais de Curitiba, conferidos no ViaCEP)
+Atividade 15	Supabase Postgres (API REST)	Tabelas neighborhoods, pickup_points e ride_offers (Seção 6.1, supabase/schema.sql); os services traduzem snake_case para o camelCase dos modelos; o apps/api/db.json foi removido (#47). A sessão é do supabase-js; o último filtro da busca continua no localStorage (munte.filtroBusca)
 Entrega 3	Supabase (Postgres)	Tabelas relacionais com FKs, RLS (Row Level Security) por user_id, triggers para availableSeats decrement, Realtime subscriptions em ride_requests e notifications — migração da fonte de dados, sem mudar componentes, rotas, guards ou interceptors por causa dela
 
 
@@ -278,7 +283,7 @@ Regra do login (Supabase Auth): a autenticação não é fonte de dados — a mi
 9. Garantia do Setup (Passo 0 do /utf-setup)
 Este documento declara explicitamente as cinco coisas que o setup exige:
 1. ✅ Framework frontend: Angular 20+ standalone + Signals + sintaxe moderna + padrões listados na Seção 1
-2. ✅ Fonte de dados por fase: json-server (apps/api/db.json) no MVP → Postgres/Supabase na Entrega 3 (Seção 2); Supabase Auth entra agora para contas e sessão, sem trocar a fonte de dados (Seções 2.1 e 2.2)
+2. ✅ Fonte de dados por fase: json-server (apps/api/db.json) no MVP → Supabase Postgres desde a Atividade 15 (#47), pela API REST com RLS (Seções 2, 2.1 e 6.1); Supabase Auth para contas e sessão (Seções 2.1 e 2.2)
 3. ✅ Estrutura de pastas: Monorepo apps/web + apps/api + organização core/shared/features com regra de dependência (Seção 4)
 4. ✅ Como rodar testes: Vitest (npm run test/`test:ci`), Playwright (npm run e2e/`e2e:ci`), Lint/Format (Seção 3)
 5. ✅ Framework CSS: Tailwind CSS v4 integrado ao Angular, com tokens definidos em docs/design-tokens.md (Seção 7, ID5)
@@ -294,6 +299,7 @@ Data	Versão	O que mudou
 2026-11-30	1.6.0	Atividade 14 (Supabase Auth): @supabase/supabase-js na Seção 1; Supabase Auth entra na Seção 2 com 2.1 (sessão, guard, interceptor) e 2.2 (URL/chave publicável em environments; sb_secret_ fora do repo e do front); ID13, ID19, ID21, ID22, ID23 e ID28 alinhados (token só na API_URL, nunca no ViaCEP; guard espera a sessão); regras de migração de dados x login separadas nas Seções 2 e 8; magicLinks e munte.sessao marcados como provisórios; pendências: SMTP próprio e restrição de domínio no Supabase
 2026-11-30	1.7.0	US16 (#46): Supabase Auth implementado; removidos MagicLink (glossário e ER), coleção magicLinks e munte.sessao (Seção 8); sessão mantida pelo supabase-js e encapsulada no AuthService
 2026-12-01	1.8.0	Atividade 15, passo 1: decisão de usar HttpClient direto na REST do Supabase para os dados, com o supabase-js só no login (Seção 2.1); tabelas neighborhoods, pickup_points e ride_offers, dono e regras por linha em português (Seção 6.1); supabase/schema.sql; ID22 alinhado à REST
+2026-12-01	1.9.0	Atividade 15, passo 3 (#47): services de dados na REST do Supabase (API_URL = <projeto>/rest/v1); authInterceptor põe apikey e token só no Supabase e trata 401 (vai para /entrar) e status 0 (FalhaDeRedeError); driver_email em ride_offers para a tela mostrar o motorista; json-server, db.json e o script api removidos (Seções 2, 3, 4, 6.1, 8 e 9; ID22 e ID23)
 
 
 Próximo passo: /utf-setup — o aluno lê fora do chat; o commit é dele.

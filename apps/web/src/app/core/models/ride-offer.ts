@@ -32,7 +32,8 @@ export type NovaRideOffer = Pick<
   'direction' | 'neighborhoodId' | 'pickupPointId' | 'departureTime' | 'totalSeats' | 'notes'
 >;
 
-// A oferta como volta do _expand do json-server: o bairro vem sem a lista de pontos.
+// A oferta com o bairro e o ponto embutidos (o RideOfferService pede à REST do Supabase): o
+// bairro vem sem a lista de pontos.
 export interface RideOfferDetalhada extends RideOffer {
   neighborhood: Omit<Neighborhood, 'pickupPoints'>;
   pickupPoint: PickupPoint;

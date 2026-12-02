@@ -32,6 +32,8 @@ create table if not exists public.ride_offers (
   id              uuid primary key default gen_random_uuid(),
   -- DONO da linha: a conta do Supabase Auth de quem publicou
   driver_id       uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  -- e-mail de quem publicou, para a tela mostrar o motorista (o cartão da US02 mostra o e-mail)
+  driver_email    text not null default (auth.jwt() ->> 'email'),
   direction       text not null check (direction in ('outbound', 'return')),
   neighborhood_id text not null references public.neighborhoods (id),
   pickup_point_id text not null,
@@ -47,6 +49,23 @@ create table if not exists public.ride_offers (
   foreign key (pickup_point_id, neighborhood_id)
     references public.pickup_points (id, neighborhood_id)
 );
+
+-- Para bancos criados antes desta coluna existir (o create table acima não altera tabela já criada).
+-- Pelo SQL Editor não há usuário logado: auth.jwt() vale null. Por isso a coluna entra sem
+-- NOT NULL, as ofertas antigas recebem o e-mail do dono (auth.users) e só então vêm o default e o
+-- NOT NULL. Em banco novo ou já migrado, os três comandos não mudam nada.
+alter table public.ride_offers
+  add column if not exists driver_email text;
+
+update public.ride_offers o
+   set driver_email = u.email
+  from auth.users u
+ where o.driver_id = u.id
+   and o.driver_email is null;
+
+alter table public.ride_offers
+  alter column driver_email set default (auth.jwt() ->> 'email'),
+  alter column driver_email set not null;
 
 create index if not exists ride_offers_busca_idx
   on public.ride_offers (direction, neighborhood_id, departure_time);
@@ -80,12 +99,15 @@ create policy "quem entrou vê as ofertas"
   to authenticated
   using (true);
 
--- ride_offers: cria só em nome próprio.
+-- ride_offers: cria só em nome próprio (a conta e o e-mail têm de ser os de quem está logado).
 drop policy if exists "motorista publica só em nome próprio" on public.ride_offers;
 create policy "motorista publica só em nome próprio"
   on public.ride_offers for insert
   to authenticated
-  with check (driver_id = (select auth.uid()));
+  with check (
+    driver_id = (select auth.uid())
+    and driver_email = (select auth.jwt() ->> 'email')
+  );
 
 -- ride_offers: só o dono atualiza, e a linha continua sendo dele depois da mudança.
 drop policy if exists "só o motorista atualiza a sua oferta" on public.ride_offers;
@@ -93,7 +115,10 @@ create policy "só o motorista atualiza a sua oferta"
   on public.ride_offers for update
   to authenticated
   using (driver_id = (select auth.uid()))
-  with check (driver_id = (select auth.uid()));
+  with check (
+    driver_id = (select auth.uid())
+    and driver_email = (select auth.jwt() ->> 'email')
+  );
 
 -- ride_offers: só o dono apaga.
 drop policy if exists "só o motorista apaga a sua oferta" on public.ride_offers;

@@ -20,7 +20,7 @@ export class RideOfferForm implements PodeSair {
   private readonly router = inject(Router);
   private readonly errorHandler = inject(ErrorHandler);
 
-  // TODO #35: bairros e pontos de exemplo do json-server, e não os 23 bairros reais da RN02.
+  // TODO #35: bairros e pontos de exemplo do Supabase (supabase/schema.sql), e não os 23 bairros reais da RN02.
   protected readonly neighborhoods = toSignal(inject(NeighborhoodService).listar(), {
     initialValue: [],
   });
