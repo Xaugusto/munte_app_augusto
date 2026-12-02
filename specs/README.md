@@ -8,7 +8,7 @@
 | #4 | `4-us02-busca-e-filtros` | implementada | mesclada na `develop` pelo PR #40 |
 | #39 | `39-us15-endereco-do-ponto` | implementada | 4 tarefas concluídas; PR #41 para a `develop` |
 | #46 | `46-us16-entrar-e-criar-conta` | implementada | 8 tarefas concluídas; Supabase Auth substitui o login simulado (PR a abrir) |
-| #56 | `56-us17-editar-e-excluir-oferta` | rascunho | spec aguardando aprovação da equipe |
+| #56 | `56-us17-editar-e-excluir-oferta` | aprovada | spec aprovada pela equipe |
 
 > ⚠️ As specs #8/#3/#4/#39 registram a fase antiga com login simulado (link na tela,
 > `munte.sessao` e `magicLinks` no json-server). A US16 (#46) concluiu a migração para

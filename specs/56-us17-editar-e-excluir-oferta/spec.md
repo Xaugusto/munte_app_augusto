@@ -1,6 +1,6 @@
 ---
 issue: 56
-status: rascunho   # rascunho | aprovada
+status: aprovada   # rascunho | aprovada
 ---
 
 # US17 — editar e excluir a minha oferta
