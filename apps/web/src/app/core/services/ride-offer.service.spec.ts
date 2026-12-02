@@ -1,28 +1,49 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../config/api.config';
 import { NovaRideOffer, RideOffer, RideOfferDetalhada } from '../models/ride-offer';
-import { AuthService, FalhaDeRedeError } from './auth.service';
+import { FalhaDeRedeError } from './auth.service';
 import { RideOfferService } from './ride-offer.service';
 
-const OFERTA: RideOfferDetalhada = {
-  id: '7',
-  driverId: 'fulano@alunos.utfpr.edu.br',
-  direction: 'outbound',
-  neighborhoodId: '1',
-  pickupPointId: '2',
-  departureTime: '2026-12-01T10:30:00.000Z',
-  totalSeats: 3,
-  availableSeats: 3,
-  status: 'available',
-  notes: 'Espero 5 minutos',
-  createdAt: '2026-11-24T12:00:00.000Z',
-  neighborhood: { id: '1', name: 'Centro' },
-  pickupPoint: { id: '2', neighborhoodId: '1', label: 'Igreja matriz', order: 2 },
-};
+const URL_OFERTAS = `${API_URL}/ride_offers`;
+
+// Uma linha de ride_offers como o Supabase devolve (snake_case).
+function linha(id: string, departureTime: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    driver_id: '3f2a9c1e-0000-4000-8000-000000000001',
+    driver_email: 'fulano@alunos.utfpr.edu.br',
+    direction: 'return',
+    neighborhood_id: '2',
+    pickup_point_id: '5',
+    departure_time: departureTime,
+    total_seats: 3,
+    available_seats: 2,
+    status: 'available',
+    notes: '',
+    created_at: '2026-11-24T12:00:00+00:00',
+    ...extra,
+  };
+}
+
+// O mesmo, no modelo do app: driverId é o e-mail (o cartão da busca mostra o motorista).
+function oferta(id: string, departureTime: string): RideOffer {
+  return {
+    id,
+    driverId: 'fulano@alunos.utfpr.edu.br',
+    direction: 'return',
+    neighborhoodId: '2',
+    pickupPointId: '5',
+    departureTime,
+    totalSeats: 3,
+    availableSeats: 2,
+    status: 'available',
+    notes: '',
+    createdAt: '2026-11-24T12:00:00+00:00',
+  };
+}
 
 describe('RideOfferService.buscarPorId', () => {
   let service: RideOfferService;
@@ -40,32 +61,76 @@ describe('RideOfferService.buscarPorId', () => {
     http.verify();
   });
 
-  it('CA2: busca a oferta já com o bairro e o ponto em GET /rideOffers/:id?_expand=neighborhood&_expand=pickupPoint', async () => {
+  it('#47/CA2: busca a oferta pelo id na REST do Supabase, com o bairro e o ponto embutidos, no modelo do app', async () => {
     const resultado = firstValueFrom(service.buscarPorId('7'));
 
-    const req = http.expectOne((r) => r.url === `${API_URL}/rideOffers/7`);
+    const req = http.expectOne((r) => r.url === URL_OFERTAS);
     expect(req.request.method).toBe('GET');
-    expect(req.request.params.getAll('_expand')).toEqual(['neighborhood', 'pickupPoint']);
-    req.flush(OFERTA);
+    expect(req.request.params.get('id')).toBe('eq.7');
+    const select = req.request.params.get('select') ?? '';
+    expect(select).toContain('neighborhood:neighborhoods(');
+    expect(select).toContain('pickup_point:pickup_points(');
+    req.flush([
+      linha('7', '2026-12-01T10:30:00+00:00', {
+        direction: 'outbound',
+        neighborhood_id: '1',
+        pickup_point_id: '2',
+        available_seats: 3,
+        notes: 'Espero 5 minutos',
+        neighborhood: { id: '1', name: 'Centro' },
+        pickup_point: {
+          id: '2',
+          neighborhood_id: '1',
+          label: 'Igreja matriz',
+          sort_order: 2,
+          cep: null,
+        },
+      }),
+    ]);
 
-    expect(await resultado).toEqual(OFERTA);
+    expect(await resultado).toEqual<RideOfferDetalhada>({
+      id: '7',
+      driverId: 'fulano@alunos.utfpr.edu.br',
+      direction: 'outbound',
+      neighborhoodId: '1',
+      pickupPointId: '2',
+      departureTime: '2026-12-01T10:30:00+00:00',
+      totalSeats: 3,
+      availableSeats: 3,
+      status: 'available',
+      notes: 'Espero 5 minutos',
+      createdAt: '2026-11-24T12:00:00+00:00',
+      neighborhood: { id: '1', name: 'Centro' },
+      pickupPoint: { id: '2', neighborhoodId: '1', label: 'Igreja matriz', order: 2 },
+    });
   });
 
-  it('CA14: oferta inexistente (404) vira null', async () => {
-    const resultado = firstValueFrom(service.buscarPorId('999'));
+  it('CA14: oferta inexistente (lista vazia) vira null', async () => {
+    const resultado = firstValueFrom(service.buscarPorId('6b1d0a4e-0000-4000-8000-000000000999'));
 
-    http
-      .expectOne((r) => r.url === `${API_URL}/rideOffers/999`)
-      .flush({}, { status: 404, statusText: 'Not Found' });
+    http.expectOne((r) => r.url === URL_OFERTAS).flush([]);
 
     expect(await resultado).toBeNull();
   });
 
-  it('CA14: erro que não é 404 (500) não vira null e propaga como está', async () => {
+  it('CA14: id que não é uuid (400 do Postgres, código 22P02) vira null', async () => {
+    const resultado = firstValueFrom(service.buscarPorId('999'));
+
+    http
+      .expectOne((r) => r.url === URL_OFERTAS)
+      .flush(
+        { code: '22P02', message: 'invalid input syntax for type uuid: "999"' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+    expect(await resultado).toBeNull();
+  });
+
+  it('CA14: erro do servidor (500) não vira null e propaga como está', async () => {
     const resultado = firstValueFrom(service.buscarPorId('7'));
 
     http
-      .expectOne((r) => r.url === `${API_URL}/rideOffers/7`)
+      .expectOne((r) => r.url === URL_OFERTAS)
       .flush({}, { status: 500, statusText: 'Server Error' });
 
     await expect(resultado).rejects.toMatchObject({ status: 500 });
@@ -75,22 +140,6 @@ describe('RideOfferService.buscarPorId', () => {
 describe('RideOfferService.buscar', () => {
   // Relógio parado: o "horário que ainda não passou" é comparado com este instante.
   const agora = new Date('2026-11-29T12:00:00.000Z');
-
-  function oferta(id: string, departureTime: string): RideOffer {
-    return {
-      id,
-      driverId: 'fulano@alunos.utfpr.edu.br',
-      direction: 'return',
-      neighborhoodId: '2',
-      pickupPointId: '5',
-      departureTime,
-      totalSeats: 3,
-      availableSeats: 2,
-      status: 'available',
-      notes: '',
-      createdAt: '2026-11-24T12:00:00.000Z',
-    };
-  }
 
   let service: RideOfferService;
   let http: HttpTestingController;
@@ -110,40 +159,39 @@ describe('RideOfferService.buscar', () => {
     vi.useRealTimers();
   });
 
-  it('CA1/CA5: faz GET /rideOffers com o sentido, o bairro, só "Disponível" e em ordem de horário', async () => {
-    const futura = oferta('8', '2026-12-01T21:00:00.000Z');
+  it('#47/CA1/CA5: pede ao Supabase o sentido, o bairro, só "Disponível", só horário futuro e em ordem de horário', async () => {
     const resultado = firstValueFrom(service.buscar({ direction: 'return', neighborhoodId: '2' }));
 
-    const req = http.expectOne((r) => r.url === `${API_URL}/rideOffers`);
+    const req = http.expectOne((r) => r.url === URL_OFERTAS);
     expect(req.request.method).toBe('GET');
-    expect(req.request.params.get('direction')).toBe('return');
-    expect(req.request.params.get('neighborhoodId')).toBe('2');
-    expect(req.request.params.get('status')).toBe('available');
-    expect(req.request.params.get('_sort')).toBe('departureTime');
-    expect(req.request.params.get('_order')).toBe('asc');
-    req.flush([futura]);
+    expect(req.request.params.get('direction')).toBe('eq.return');
+    expect(req.request.params.get('neighborhood_id')).toBe('eq.2');
+    expect(req.request.params.get('status')).toBe('eq.available');
+    expect(req.request.params.get('departure_time')).toBe('gt.2026-11-29T12:00:00.000Z');
+    expect(req.request.params.get('order')).toBe('departure_time.asc');
+    req.flush([linha('8', '2026-12-01T21:00:00+00:00')]);
 
-    expect(await resultado).toEqual([futura]);
+    expect(await resultado).toEqual([oferta('8', '2026-12-01T21:00:00+00:00')]);
   });
 
-  it('CA1: oferta de horário que já passou (ou que é agora) não volta; as futuras ficam, na ordem do servidor', async () => {
-    const passada = oferta('1', '2026-11-29T11:59:00.000Z');
-    const agoraMesmo = oferta('2', '2026-11-29T12:00:00.000Z');
-    const umMinutoDepois = oferta('3', '2026-11-29T12:01:00.000Z');
-    const amanha = oferta('4', '2026-11-30T10:00:00.000Z');
+  it('CA1: mesmo que o servidor devolva, horário que já passou (ou que é agora) não volta', async () => {
     const resultado = firstValueFrom(service.buscar({ direction: 'return', neighborhoodId: '2' }));
 
     http
-      .expectOne((r) => r.url === `${API_URL}/rideOffers`)
-      .flush([passada, agoraMesmo, umMinutoDepois, amanha]);
+      .expectOne((r) => r.url === URL_OFERTAS)
+      .flush([
+        linha('1', '2026-11-29T11:59:00.000Z'),
+        linha('2', '2026-11-29T12:00:00.000Z'),
+        linha('3', '2026-11-29T12:01:00.000Z'),
+      ]);
 
-    expect(await resultado).toEqual([umMinutoDepois, amanha]);
+    expect(await resultado).toEqual([oferta('3', '2026-11-29T12:01:00.000Z')]);
   });
 
-  it('CA8: sem resposta do servidor (status 0) no GET /rideOffers vira FalhaDeRedeError', async () => {
+  it('CA8: sem resposta do servidor (status 0) vira FalhaDeRedeError', async () => {
     const resultado = firstValueFrom(service.buscar({ direction: 'return', neighborhoodId: '2' }));
 
-    http.expectOne((r) => r.url === `${API_URL}/rideOffers`).error(new ProgressEvent('error'));
+    http.expectOne((r) => r.url === URL_OFERTAS).error(new ProgressEvent('error'));
 
     await expect(resultado).rejects.toBeInstanceOf(FalhaDeRedeError);
   });
@@ -152,7 +200,7 @@ describe('RideOfferService.buscar', () => {
     const resultado = firstValueFrom(service.buscar({ direction: 'return', neighborhoodId: '2' }));
 
     http
-      .expectOne((r) => r.url === `${API_URL}/rideOffers`)
+      .expectOne((r) => r.url === URL_OFERTAS)
       .flush(null, { status: 500, statusText: 'Internal Server Error' });
 
     const erro: unknown = await resultado.catch((e: unknown) => e);
@@ -163,9 +211,6 @@ describe('RideOfferService.buscar', () => {
 });
 
 describe('RideOfferService.criar', () => {
-  // Relógio parado: o createdAt é o instante da publicação.
-  const agora = new Date('2026-11-24T15:45:10.123Z');
-
   const NOVA: NovaRideOffer = {
     direction: 'return',
     neighborhoodId: '2',
@@ -179,17 +224,8 @@ describe('RideOfferService.criar', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(agora);
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        {
-          provide: AuthService,
-          useValue: { sessao: signal({ email: 'motorista@alunos.utfpr.edu.br' }) },
-        },
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     service = TestBed.inject(RideOfferService);
     http = TestBed.inject(HttpTestingController);
@@ -197,38 +233,43 @@ describe('RideOfferService.criar', () => {
 
   afterEach(() => {
     http.verify();
-    vi.useRealTimers();
   });
 
-  it('CA1/CA2: faz POST /rideOffers com o e-mail da sessão real do Supabase Auth como driverId, "Disponível", vagas disponíveis = vagas, as observações e createdAt', async () => {
+  it('#47/CA1/CA2: faz POST /ride_offers em snake_case, "Disponível" e vagas disponíveis = vagas; motorista, e-mail, id e createdAt ficam com o banco', async () => {
     const resultado = firstValueFrom(service.criar(NOVA));
 
-    const req = http.expectOne(`${API_URL}/rideOffers`);
+    const req = http.expectOne(URL_OFERTAS);
     expect(req.request.method).toBe('POST');
-    // Sem id: quem dá o id é o json-server.
+    expect(req.request.headers.get('Prefer')).toBe('return=representation');
     expect(req.request.body).toStrictEqual({
-      driverId: 'motorista@alunos.utfpr.edu.br',
       direction: 'return',
-      neighborhoodId: '2',
-      pickupPointId: '5',
-      departureTime: '2026-12-01T21:00:00.000Z',
-      totalSeats: 3,
-      availableSeats: 3,
+      neighborhood_id: '2',
+      pickup_point_id: '5',
+      departure_time: '2026-12-01T21:00:00.000Z',
+      total_seats: 3,
+      available_seats: 3,
       status: 'available',
       notes: 'Espero 5 minutos',
-      createdAt: '2026-11-24T15:45:10.123Z',
     });
 
-    const criada: RideOffer = { id: '42', ...req.request.body };
-    req.flush(criada);
+    req.flush([
+      linha('42', '2026-12-01T21:00:00+00:00', {
+        available_seats: 3,
+        notes: 'Espero 5 minutos',
+      }),
+    ]);
 
-    expect(await resultado).toEqual(criada);
+    expect(await resultado).toEqual<RideOffer>({
+      ...oferta('42', '2026-12-01T21:00:00+00:00'),
+      availableSeats: 3,
+      notes: 'Espero 5 minutos',
+    });
   });
 
-  it('CA11: sem resposta do servidor (status 0) no POST /rideOffers vira FalhaDeRedeError', async () => {
+  it('CA11: sem resposta do servidor (status 0) vira FalhaDeRedeError', async () => {
     const resultado = firstValueFrom(service.criar(NOVA));
 
-    http.expectOne(`${API_URL}/rideOffers`).error(new ProgressEvent('error'));
+    http.expectOne(URL_OFERTAS).error(new ProgressEvent('error'));
 
     await expect(resultado).rejects.toBeInstanceOf(FalhaDeRedeError);
   });
@@ -237,7 +278,7 @@ describe('RideOfferService.criar', () => {
     const resultado = firstValueFrom(service.criar(NOVA));
 
     http
-      .expectOne(`${API_URL}/rideOffers`)
+      .expectOne(URL_OFERTAS)
       .flush(null, { status: 500, statusText: 'Internal Server Error' });
 
     const erro: unknown = await resultado.catch((e: unknown) => e);
