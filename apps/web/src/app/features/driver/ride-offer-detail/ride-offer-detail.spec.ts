@@ -48,8 +48,11 @@ const PONTO_COM_CEP: RideOfferDetalhada['pickupPoint'] = {
   cep: '80010010',
 };
 
+const DONO = 'fulano@alunos.utfpr.edu.br';
+
 let buscarPorId: ReturnType<typeof vi.fn>;
 let buscarPorCep: ReturnType<typeof vi.fn>;
+let sessao: ReturnType<typeof signal<{ email: string } | null>>;
 
 async function abrirNoHarness(url: string): Promise<RouterTestingHarness> {
   const harness = await RouterTestingHarness.create();
@@ -61,6 +64,13 @@ async function abrirNoHarness(url: string): Promise<RouterTestingHarness> {
 
 async function abrir(url: string): Promise<HTMLElement> {
   return (await abrirNoHarness(url)).routeNativeElement as HTMLElement;
+}
+
+// Link ou botão cujo texto é exatamente o rótulo dado.
+function acao(raiz: HTMLElement, rotulo: string): HTMLElement | undefined {
+  return Array.from(raiz.querySelectorAll<HTMLElement>('a, button')).find(
+    (el) => el.textContent?.trim() === rotulo,
+  );
 }
 
 // Valor do <dd> que acompanha o <dt> com o rótulo dado.
@@ -75,13 +85,14 @@ describe('RideOfferDetail (tela da oferta)', () => {
   beforeEach(() => {
     buscarPorId = vi.fn(() => of(oferta()));
     buscarPorCep = vi.fn(() => of(ENDERECO));
+    sessao = signal<{ email: string } | null>({ email: DONO });
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
         {
           provide: AuthService,
           useValue: {
-            sessao: signal({ email: 'fulano@alunos.utfpr.edu.br' }),
+            sessao,
             autenticado: signal(true),
             restaurarSessao: () => Promise.resolve(),
           },
@@ -226,5 +237,48 @@ describe('RideOfferDetail (tela da oferta)', () => {
     expect(raiz.querySelector('h1')?.textContent?.trim()).toBe('Página não encontrada');
     expect(raiz.querySelector('app-ride-offer-detail')).toBeNull();
     expect(raiz.textContent).not.toContain('Oferta não encontrada.');
+  });
+
+  describe('US17: ações "Editar" e "Excluir"', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('US17 CA1: o dono de oferta que ainda não aconteceu vê "Editar" (link para a edição) e "Excluir"', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 10, 30, 12, 0));
+
+      const raiz = await abrir('/ofertas/7');
+
+      const editar = acao(raiz, 'Editar');
+      expect(editar?.tagName).toBe('A');
+      expect(editar?.getAttribute('href')).toBe('/ofertas/7/editar');
+      const excluir = acao(raiz, 'Excluir');
+      expect(excluir?.tagName).toBe('BUTTON');
+      expect(excluir?.getAttribute('type')).toBe('button');
+    });
+
+    it('US17 CA1: quem não publicou a oferta não vê "Editar" nem "Excluir"', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 10, 30, 12, 0));
+      sessao.set({ email: 'ciclano@alunos.utfpr.edu.br' });
+
+      const raiz = await abrir('/ofertas/7');
+
+      expect(valorDe(raiz, 'Sentido')).toBe('Ida');
+      expect(acao(raiz, 'Editar')).toBeUndefined();
+      expect(acao(raiz, 'Excluir')).toBeUndefined();
+    });
+
+    it('US17 CA7: o dono de oferta cujo horário já passou não vê "Editar" nem "Excluir"', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 11, 1, 7, 31));
+
+      const raiz = await abrir('/ofertas/7');
+
+      expect(valorDe(raiz, 'Sentido')).toBe('Ida');
+      expect(acao(raiz, 'Editar')).toBeUndefined();
+      expect(acao(raiz, 'Excluir')).toBeUndefined();
+    });
   });
 });

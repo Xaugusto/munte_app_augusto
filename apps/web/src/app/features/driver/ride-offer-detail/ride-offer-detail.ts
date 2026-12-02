@@ -1,10 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { Observable, catchError, map, of, startWith, switchMap } from 'rxjs';
 import { PONTO_NA_FACULDADE } from '../../../core/config/api.config';
 import { Endereco } from '../../../core/models/endereco';
 import { RideOfferDetalhada } from '../../../core/models/ride-offer';
+import { AuthService } from '../../../core/services/auth.service';
 import { EnderecoService } from '../../../core/services/endereco.service';
 
 type EstadoDoEndereco =
@@ -15,11 +17,12 @@ type EstadoDoEndereco =
 
 @Component({
   selector: 'app-ride-offer-detail',
-  imports: [DatePipe],
+  imports: [DatePipe, RouterLink],
   templateUrl: './ride-offer-detail.html',
 })
 export class RideOfferDetail {
   private readonly enderecoService = inject(EnderecoService);
+  private readonly sessao = inject(AuthService).sessao;
 
   // A oferta, buscada pelo rideOfferResolver antes de a tela abrir, e ?publicada da URL, via
   // withComponentInputBinding(). Oferta inexistente não chega aqui: vai à página não encontrada.
@@ -33,6 +36,14 @@ export class RideOfferDetail {
   );
 
   protected readonly pontoNaFaculdade = PONTO_NA_FACULDADE;
+
+  // "Editar" e "Excluir" só para quem publicou (o driverId é o e-mail de quem publicou, Seção 6.1)
+  // e só enquanto o horário não passou (CA1, CA7). O banco repete as duas regras (RLS).
+  protected readonly podeAlterar = computed(
+    () =>
+      this.sessao()?.email === this.oferta().driverId &&
+      Date.parse(this.oferta().departureTime) > Date.now(),
+  );
 
   // Ponto sem CEP não consulta o ViaCEP e não tem linha de endereço. Enquanto o ViaCEP não
   // responde, a linha mostra a espera (startWith). CEP que o ViaCEP não conhece (null) e qualquer

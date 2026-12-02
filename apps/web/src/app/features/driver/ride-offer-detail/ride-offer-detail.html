@@ -63,5 +63,25 @@
         </div>
       }
     </dl>
+    @if (podeAlterar()) {
+      <div class="flex flex-col gap-2">
+        <a
+          [routerLink]="['/ofertas', oferta.id, 'editar']"
+          class="rounded-lg border border-primaria bg-primaria px-4 py-2 text-center text-sm font-semibold text-white
+                 hover:border-primaria-hover hover:bg-primaria-hover
+                 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+        >
+          Editar
+        </a>
+        <button
+          type="button"
+          class="rounded-lg border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto
+                 hover:border-primaria-hover hover:text-primaria-hover
+                 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+        >
+          Excluir
+        </button>
+      </div>
+    }
   }
 </section>

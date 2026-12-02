@@ -51,7 +51,7 @@
   - Teste primeiro: `ride-offer.service.spec.ts` prova que `atualizar` faz `PATCH /ride_offers?id=eq.<id>` com o corpo em snake_case (vagas disponíveis = total) e devolve a oferta, que `apagar` faz `DELETE ?id=eq.<id>`, e que `[]` (recusa do RLS) vira `OfertaNaoAlteradaError` nos dois. Falha antes porque os métodos não existem. O `schema.sql` ganha `departure_time > now()` nas políticas de UPDATE e DELETE (conferido à mão no SQL Editor e na prova com duas contas).
   - Arquivos previstos: `core/models/ride-offer.ts`, `core/services/ride-offer.service.{ts,spec.ts}`, `supabase/schema.sql`
 
-- [ ] **Tarefa 4 — mostrar "Editar" e "Excluir" só ao dono de oferta futura**
+- [x] **Tarefa 4 — mostrar "Editar" e "Excluir" só ao dono de oferta futura**
   - Cobre: CA1, CA7 (na tela)
   - Teste primeiro: `ride-offer-detail.spec.ts` (relógio simulado) prova que o dono de oferta futura vê "Editar" (link para `/ofertas/<id>/editar`) e "Excluir"; que outra pessoa não vê; e que o dono de oferta que já passou não vê. Falha antes porque não há ações.
   - Arquivos previstos: `features/driver/ride-offer-detail/ride-offer-detail.{ts,html,spec.ts}`
