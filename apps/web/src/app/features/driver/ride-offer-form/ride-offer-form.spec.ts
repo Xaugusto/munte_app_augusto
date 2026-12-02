@@ -34,7 +34,7 @@ const BAIRROS: Neighborhood[] = [
   },
 ];
 
-// O service devolve a oferta como o json-server a grava, com o id que ele deu.
+// O service devolve a oferta como o banco a grava, com o id que ele deu.
 function ofertaCriada(nova: NovaRideOffer): RideOffer {
   return {
     id: '42',

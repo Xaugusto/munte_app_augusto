@@ -7,8 +7,7 @@
     "apps/api"
   ],
   "scripts": {
-    "api": "json-server --watch apps/api/db.json --port 3001",
-    "dev": "concurrently \"npm run api\" \"npm run start --prefix apps/web\"",
+    "dev": "npm run start --prefix apps/web",
     "start": "npm run start --prefix apps/web",
     "test": "npm run test --prefix apps/web",
     "test:ci": "npm run test:ci --prefix apps/web",
@@ -17,8 +16,5 @@
     "lint": "npm run lint --prefix apps/web",
     "format": "npm run format --prefix apps/web"
   },
-  "devDependencies": {
-    "concurrently": "^8.2.2",
-    "json-server": "^0.17.4"
-  }
+  "devDependencies": {}
 }

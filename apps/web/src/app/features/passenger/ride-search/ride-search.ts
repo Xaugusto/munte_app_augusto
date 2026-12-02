@@ -69,7 +69,7 @@ export class RideSearch {
   // para a lembrança (CA7) nem para a busca no servidor.
   private readonly tentativa = signal(0);
 
-  // TODO #35: bairros e pontos de exemplo do json-server, e não os 23 bairros reais da RN02.
+  // TODO #35: bairros e pontos de exemplo do Supabase (supabase/schema.sql), e não os 23 bairros reais da RN02.
   // Sem initialValue: undefined quer dizer que a lista ainda não chegou; null, que o servidor não
   // respondeu (CA8); [] é uma lista que chegou vazia. Cada "Tentar novamente" pede a lista de
   // novo só enquanto ela não chegou, e volta a "não chegou" até a resposta vir: o aviso de falha

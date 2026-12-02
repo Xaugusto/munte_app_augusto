@@ -131,8 +131,8 @@ erDiagram
 | --- | --- |
 | Frontend | Angular (standalone, Signals, RxJS) |
 | Framework CSS | Tailwind CSS |
-| Dados | json-server (MVP, Entrega 2) → Postgres/Supabase (Entrega 3) |
-| Autenticação | Supabase Auth por link de confirmação, sem senha (`docs/architecture.md` v1.6.0); até a história de login, o link ainda é simulado na tela |
+| Dados | Supabase Postgres, pela API REST, com regras por linha (RLS) — `supabase/schema.sql` |
+| Autenticação | Supabase Auth por link de confirmação, sem senha |
 | API pública | ViaCEP (endereço do ponto de encontro pelo CEP) |
 | Testes e qualidade | Vitest, ESLint, Prettier |
 
@@ -148,19 +148,15 @@ Pré-requisitos: [Node.js](https://nodejs.org/) 20 ou mais novo (com o npm) e o 
 git clone https://github.com/gabrielbucz/munte_app.git
 cd munte_app
 git switch develop
-npm install          # instala as dependências do app (apps/web) e do json-server (apps/api)
+npm install          # instala as dependências do app (apps/web)
+npm start            # o app Angular, em http://localhost:4200
 ```
 
-Depois, em dois terminais, na raiz do projeto:
+Os dados vêm do projeto Supabase da equipe (URL e chave publicável em `apps/web/src/environments/`); não há servidor local para subir. As tabelas e as regras por linha estão em `supabase/schema.sql`.
 
-```bash
-npm run api          # terminal 1: o json-server com os dados de apps/api/db.json, em http://localhost:3001
-npm start            # terminal 2: o app Angular, em http://localhost:4200
-```
+Para entrar no app: na tela **Entrar**, informe um e-mail `@alunos.utfpr.edu.br`. Chega um link de confirmação por e-mail, sem senha e sem cadastro manual; é só tocar nele.
 
-Para entrar no app: na tela **Entrar**, informe um e-mail `@alunos.utfpr.edu.br`. O fluxo vigente é o link de confirmação por e-mail, sem senha e sem cadastro manual; como a história de login com Supabase Auth ainda não foi implementada, o link continua aparecendo na própria tela (provisório, `docs/architecture.md` v1.6.0) — é só tocar nele.
-
-Testes e qualidade, num terceiro terminal, também na raiz:
+Testes e qualidade, em outro terminal, também na raiz:
 
 ```bash
 npm test             # a suíte do Vitest (roda uma vez e mostra o resultado)
