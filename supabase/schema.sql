@@ -105,6 +105,22 @@ create policy "só o motorista apaga a sua oferta"
 -- Sem login (papel anon): nenhuma política para anon = nenhuma linha visível.
 
 -- ---------------------------------------------------------------------------
+-- GRANTs: o que cada papel pode TENTAR pela API REST. Quem decide QUAIS LINHAS
+-- é o RLS acima. Projetos novos do Supabase não expõem automaticamente as tabelas
+-- criadas por SQL; sem estes GRANTs, a REST responde 42501 "permission denied"
+-- antes mesmo de chegar ao RLS.
+-- ---------------------------------------------------------------------------
+
+grant usage on schema public to anon, authenticated;
+
+-- anon só pode consultar; como não há política para anon, o RLS devolve [] (Passo 5).
+grant select on public.neighborhoods, public.pickup_points, public.ride_offers to anon;
+
+-- quem entrou: lê bairros e pontos; nas ofertas, as quatro operações (o RLS limita ao dono).
+grant select on public.neighborhoods, public.pickup_points to authenticated;
+grant select, insert, update, delete on public.ride_offers to authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Dados de exemplo (os mesmos do apps/api/db.json)
 -- TODO #35: trocar pelos 23 bairros reais com 3 pontos cada (RN02).
 -- ---------------------------------------------------------------------------
