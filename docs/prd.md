@@ -243,7 +243,7 @@ Contador de viagens voluntárias e estimativa de impacto no campus. Cabeçalho r
 
 **Regras relacionadas:** RN14
 
-### US17 — editar e excluir a minha oferta · `Must Have` · `M` · Status: `Draft`
+### US17 — editar e excluir a minha oferta · `Must Have` · `M` · Status: `Ready`
 
 **Como** motorista da comunidade UTFPR, **eu quero** editar ou excluir uma oferta que publiquei, **para que** eu corrija horário, vagas ou observações e retire uma carona que não vou mais fazer, sem deixar informação errada na busca.
 
