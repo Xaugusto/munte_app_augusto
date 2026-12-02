@@ -1,8 +1,8 @@
 # 📄 Product Requirements Document (PRD)
 
 **Projeto:** Caronas UTFPR
-**Versão:** 1.6.1 · US16 — entrar e criar conta
-**Última atualização:** 2026-11-30
+**Versão:** 1.7.0 · US17 — editar e excluir a minha oferta (Draft)
+**Última atualização:** 2026-12-02
 
 > 🤖 **Este documento é a fonte da verdade sobre o QUE o produto faz.** Regra de
 > negócio que não estiver aqui não existe — nem para a equipe, nem para a IA.
@@ -243,6 +243,25 @@ Contador de viagens voluntárias e estimativa de impacto no campus. Cabeçalho r
 
 **Regras relacionadas:** RN14
 
+### US17 — editar e excluir a minha oferta · `Must Have` · `M` · Status: `Draft`
+
+**Como** motorista da comunidade UTFPR, **eu quero** editar ou excluir uma oferta que publiquei, **para que** eu corrija horário, vagas ou observações e retire uma carona que não vou mais fazer, sem deixar informação errada na busca.
+
+**Critérios de aceite:**
+
+- [ ] **Dado** que sou o motorista que publicou uma oferta que ainda não aconteceu, **quando** abro os detalhes dela, **então** vejo as ações "Editar" e "Excluir"; quem não publicou a oferta não vê essas ações.
+- [ ] **Dado** que estou editando a minha oferta, **quando** salvo horário, vagas ou observações válidos, **então** os detalhes mostram os novos dados com "Oferta atualizada." e a busca passa a mostrar a oferta atualizada; bairro, ponto e sentido não podem ser trocados (para outro trajeto, publica-se outra oferta).
+- [ ] **Dado** que estou editando a minha oferta, **quando** deixo um campo inválido, **então** valem as mesmas regras e mensagens da publicação (US01: "preenchimento obrigatório", "mínimo 1 vaga", "máximo 4 vagas", "precisa ser no futuro", "máximo 200 caracteres") e não consigo salvar.
+- [ ] **Dado** que estou editando e alterei algum campo, **quando** desisto, **então** confirmo o descarte e a oferta continua como estava.
+- [ ] **Dado** que sou o motorista da oferta, **quando** toco em "Excluir" e confirmo "Excluir esta oferta? Ela some da busca.", **então** a oferta é apagada, some da busca e sou levado à tela Início com "Oferta excluída."; se não confirmo, nada muda.
+- [ ] **Dado** que outra pessoa tenta alterar ou apagar a minha oferta, mesmo sem passar pelas telas do app, **quando** o pedido chega ao sistema, **então** ele é recusado e a oferta continua igual.
+- [ ] **Dado** uma oferta cujo horário já passou, **quando** o motorista abre os detalhes, **então** "Editar" e "Excluir" não aparecem (o histórico não é apagado).
+- [ ] **Dado** o endereço de uma oferta que não existe (ou foi excluída), **quando** o abro, **então** vejo a página "Página não encontrada" com um caminho de volta para a tela Início.
+- [ ] **Dado** um endereço que o app não conhece, **quando** o abro, **então** vejo a mesma página "Página não encontrada" com um caminho de volta para a tela Início.
+- [ ] **Dado** que a comunicação falha ao salvar ou ao excluir, **quando** tento a ação, **então** vejo uma mensagem em português, nada do que digitei se perde e posso tentar novamente.
+
+**Regras relacionadas:** RN11, RN12, RN16
+
 ## 🛡️ 5. Regras de Negócio (Constraints)
 
 | ID | Regra | Stories |
@@ -262,6 +281,7 @@ Contador de viagens voluntárias e estimativa de impacto no campus. Cabeçalho r
 | RN13 | Sem avaliar antes do encerramento; desistência tardia registrada para reputação; oferecer exige veículo + papel motorista | US05 |
 | RN14 | Autenticação por e-mail institucional; validação por link de confirmação; sem cadastro manual e sem senha local; conta ativada no primeiro acesso pelo link válido e reutilizada nos seguintes; sessão mantida ao recarregar e encerrada ao sair; só vínculo ativo entra | US12, US13, US16 |
 | RN15 | O sistema memoriza última rota do motorista por turno (matutino/noturno) e oferece "Repetir oferta habitual" com 1 clique + pré-preenchimento automático no formulário; motorista sem veículo homologado é bloqueado antes do Passo 1 com redirecionamento para cadastro | US14 |
+| RN16 | Só o motorista que publicou a oferta pode editá-la ou excluí-la, e só enquanto o horário não passou; edição altera apenas horário, vagas e observações (o trajeto não muda); a regra vale também fora das telas do app (no banco) | US17 |
 
 ---
 
@@ -306,6 +326,7 @@ Detalhe de implementação (Service Workers, tempos, canais) fica para o `archit
 | 2026-11-29 | 1.5.1 | US15 implementada (Issue #39): status `Live` e critérios de aceite marcados; RN01 e RN02 passam a citar a US15. |
 | 2026-11-30 | 1.6.0 | Nova US16 (entrar e criar conta): primeiro acesso pelo link válido ativa a conta; acessos seguintes reutilizam; sessão sobrevive ao recarregamento; "Sair" encerra; telas que pedem conta levam à tela de entrar; erros em português; abandono antes do link não libera acesso. RN14 passa a citar a US16. |
 | 2026-11-30 | 1.6.1 | US16 implementada (Issue #46): status `Live` e critérios de aceite marcados; login migrado do simulado para o Supabase Auth. |
+| 2026-12-02 | 1.7.0 | Nova US17 (editar e excluir a minha oferta), em `Draft`: só o motorista dono, só oferta futura, edita horário/vagas/observações com as regras da US01, exclui com confirmação, outra pessoa é recusada também fora das telas, e endereço inexistente leva à "Página não encontrada". Nova RN16. |
 
 ---
 
