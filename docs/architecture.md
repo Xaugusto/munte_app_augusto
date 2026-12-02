@@ -80,7 +80,7 @@ Monorepo (raiz)
 │   ├── design-tokens.md
 │   ├── architecture.md
 │   └── checklist.md
-├── package.json             # Scripts raiz (concurrently api + web)
+├── package.json             # Scripts raiz (start, test, lint, e2e)
 └── README.md
 Organização interna — apps/web/src/app/
 apps/web/src/app/
