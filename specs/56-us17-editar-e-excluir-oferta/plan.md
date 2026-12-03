@@ -59,7 +59,7 @@
 - [ ] **Tarefa 5 — abrir a edição com o trajeto só para leitura e as mesmas regras da publicação**
   - Cobre: CA3, CA2 (bairro, ponto e sentido não trocam)
   - Teste primeiro: `ride-offer-edit.spec.ts` prova, com as rotas reais, que `/ofertas/<id>/editar` mostra sentido, bairro e ponto como texto (sem campo), os campos horário, vagas e observações preenchidos com a oferta, e, para cada regra, o par aceita/recusa com a mensagem da US01 e "Salvar" desligado. Falha antes porque a rota e a tela não existem.
-  - Arquivos previstos: `features/driver/ride-offer-edit/ride-offer-edit.{ts,html,spec.ts}`, `app.routes.ts`
+  - Arquivos previstos: `features/driver/ride-offer-edit/ride-offer-edit.{ts,html,spec.ts}`, `app.routes.ts`, `features/driver/ride-offer-form/ride-offer-form.ts` e um arquivo comum em `features/driver/ride-offer-form/` com os validadores e as mensagens da oferta (apontamento 1 da revisão de código, aceito: publicar e editar usam as mesmas regras, sem cópia)
 
 - [ ] **Tarefa 6 — salvar a edição e mostrar "Oferta atualizada." nos detalhes**
   - Cobre: CA2
