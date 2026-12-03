@@ -501,3 +501,160 @@ describe('RideOfferEdit: envio em andamento (CA11)', () => {
     expect(botao.textContent?.trim()).toBe('Salvar');
   });
 });
+
+describe('RideOfferEdit: desistir de uma edição alterada (CA4)', () => {
+  const PERGUNTA = 'Descartar as alterações? O que você mudou será perdido.';
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(AGORA);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  function responder(confirmou: boolean): ReturnType<typeof vi.spyOn> {
+    return vi.spyOn(window, 'confirm').mockReturnValue(confirmou);
+  }
+
+  function botaoCancelar(raiz: HTMLElement): HTMLButtonElement {
+    const botao = Array.from(raiz.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Cancelar',
+    );
+    expect(botao, 'botão "Cancelar"').toBeTruthy();
+    return botao!;
+  }
+
+  async function cancelar(harness: RouterTestingHarness, raiz: HTMLElement): Promise<void> {
+    botaoCancelar(raiz).click();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+  }
+
+  // O que um link (routerLink) faz ao ser tocado: pede ao Router a navegação para outro endereço.
+  async function sairPorLink(harness: RouterTestingHarness): Promise<void> {
+    await TestBed.inject(Router).navigateByUrl('/inicio');
+    harness.detectChanges();
+  }
+
+  function alterarVagas(harness: RouterTestingHarness, raiz: HTMLElement): void {
+    digitar(harness, campoPorRotulo<HTMLInputElement>(raiz, 'Vagas'), '2');
+  }
+
+  it('"Cancelar" é um botão comum, que não envia o formulário', async () => {
+    const { raiz } = await abrirEdicao();
+
+    expect(botaoCancelar(raiz).type).toBe('button');
+  });
+
+  it('sem alteração, "Cancelar" leva aos detalhes da oferta sem perguntar', async () => {
+    const confirmar = responder(false);
+    const { harness, raiz } = await abrirEdicao();
+
+    await cancelar(harness, raiz);
+
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(atualizar).not.toHaveBeenCalled();
+    expect(TestBed.inject(Router).url).toBe('/ofertas/7');
+  });
+
+  it('com algo alterado, "Cancelar" pergunta uma vez; confirmando, nada é salvo e vai para os detalhes', async () => {
+    const confirmar = responder(true);
+    const { harness, raiz } = await abrirEdicao();
+    alterarVagas(harness, raiz);
+
+    await cancelar(harness, raiz);
+
+    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(confirmar).toHaveBeenCalledWith(PERGUNTA);
+    expect(atualizar).not.toHaveBeenCalled();
+    expect(TestBed.inject(Router).url).toBe('/ofertas/7');
+  });
+
+  it('com algo alterado, "Cancelar" recusado mantém a edição com o que foi digitado', async () => {
+    const confirmar = responder(false);
+    const { harness, raiz } = await abrirEdicao();
+    alterarVagas(harness, raiz);
+
+    await cancelar(harness, raiz);
+
+    expect(confirmar).toHaveBeenCalledWith(PERGUNTA);
+    expect(atualizar).not.toHaveBeenCalled();
+    expect(TestBed.inject(Router).url).toBe('/ofertas/7/editar');
+    expect(campoPorRotulo<HTMLInputElement>(raiz, 'Vagas').value).toBe('2');
+  });
+
+  it('com algo alterado, sair por um link pergunta; confirmando, nada é salvo e a tela sai', async () => {
+    const confirmar = responder(true);
+    const { harness, raiz } = await abrirEdicao();
+    alterarVagas(harness, raiz);
+
+    await sairPorLink(harness);
+
+    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(confirmar).toHaveBeenCalledWith(PERGUNTA);
+    expect(atualizar).not.toHaveBeenCalled();
+    expect(TestBed.inject(Router).url).toBe('/inicio');
+  });
+
+  it('com algo alterado, sair por um link e recusar mantém a edição com o que foi digitado', async () => {
+    const confirmar = responder(false);
+    const { harness, raiz } = await abrirEdicao();
+    alterarVagas(harness, raiz);
+
+    await sairPorLink(harness);
+
+    expect(confirmar).toHaveBeenCalledWith(PERGUNTA);
+    expect(TestBed.inject(Router).url).toBe('/ofertas/7/editar');
+    expect(campoPorRotulo<HTMLInputElement>(raiz, 'Vagas').value).toBe('2');
+  });
+
+  it('sem alteração (só passando pelos campos), sair por um link não pergunta', async () => {
+    const confirmar = responder(false);
+    const { harness, raiz } = await abrirEdicao();
+    sair(harness, campoPorRotulo(raiz, 'Vagas'));
+    sair(harness, campoPorRotulo(raiz, 'Horário'));
+
+    await sairPorLink(harness);
+
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(TestBed.inject(Router).url).toBe('/inicio');
+  });
+
+  it('depois de salvar uma alteração, a ida para os detalhes não pergunta', async () => {
+    const confirmar = responder(false);
+    const { harness, raiz } = await abrirEdicao();
+    alterarVagas(harness, raiz);
+
+    botaoSalvar(raiz).click();
+    await harness.fixture.whenStable();
+
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(TestBed.inject(Router).url).toBe('/ofertas/7?atualizada=1');
+  });
+
+  it('depois de uma falha ao salvar, com algo alterado, sair por um link ainda pergunta', async () => {
+    const confirmar = responder(false);
+    const { harness, raiz } = await abrirEdicao();
+    alterarVagas(harness, raiz);
+    atualizar.mockReturnValueOnce(throwError(() => new FalhaDeRedeError()));
+    await clicar(harness, botaoDeEnvio(raiz));
+
+    await sairPorLink(harness);
+
+    expect(confirmar).toHaveBeenCalledWith(PERGUNTA);
+    expect(TestBed.inject(Router).url).toBe('/ofertas/7/editar');
+  });
+
+  it('com o envio pendente, Cancelar fica desligado', async () => {
+    const { harness, raiz } = await abrirEdicao();
+    atualizar.mockReturnValueOnce(new Subject<RideOffer>());
+
+    botaoDeEnvio(raiz).click();
+    harness.detectChanges();
+
+    expect(botaoCancelar(raiz).disabled).toBe(true);
+  });
+});

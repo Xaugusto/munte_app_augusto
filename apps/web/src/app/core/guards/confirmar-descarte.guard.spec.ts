@@ -33,6 +33,17 @@ describe('confirmarDescarteGuard', () => {
     expect(confirmar).toHaveBeenCalledWith(MENSAGEM_DE_DESCARTE);
   });
 
+  it('US17 CA4: quando a tela tem a própria mensagem de descarte, pergunta com ela e não com a padrão', () => {
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const mensagemDaTela = 'Descartar as alterações? O que você mudou será perdido.';
+
+    executarGuard({ podeSair: () => false, mensagemDeDescarte: mensagemDaTela });
+
+    expect(mensagemDaTela).not.toBe(MENSAGEM_DE_DESCARTE);
+    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(confirmar).toHaveBeenCalledWith(mensagemDaTela);
+  });
+
   it.each([
     ['confirmando', true],
     ['recusando', false],

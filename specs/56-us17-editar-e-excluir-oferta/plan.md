@@ -71,7 +71,7 @@
   - Teste primeiro: `ride-offer-edit.spec.ts` prova que, com `FalhaDeRedeError` ou `OfertaNaoAlteradaError`, aparece "Não foi possível salvar a oferta. Verifique sua conexão e tente novamente.", os campos mantêm os valores e o botão vira "Tentar novamente"; e que, com o envio pendente, o botão fica desligado com "Salvando…" e um segundo toque não chama o service. Falha antes porque a falha e o estado de envio não são tratados.
   - Arquivos previstos: `features/driver/ride-offer-edit/ride-offer-edit.{ts,html,spec.ts}`
 
-- [ ] **Tarefa 8 — confirmar o descarte de uma edição alterada**
+- [x] **Tarefa 8 — confirmar o descarte de uma edição alterada**
   - Cobre: CA4
   - Teste primeiro: `confirmar-descarte.guard.spec.ts` prova que o guard usa a mensagem da tela quando ela tem uma (e a padrão quando não tem); `ride-offer-edit.spec.ts` prova que "Cancelar" e a saída por link, com algo alterado, perguntam "Descartar as alterações? O que você mudou será perdido." — confirmando, vai para os detalhes sem chamar `atualizar`; recusando, os valores ficam — e que sem alteração, ou depois de salvar, não pergunta. Falha antes porque a edição não tem descarte e o guard tem mensagem fixa.
   - Arquivos previstos: `core/guards/confirmar-descarte.guard.{ts,spec.ts}`, `features/driver/ride-offer-edit/ride-offer-edit.{ts,html,spec.ts}`, `app.routes.ts`

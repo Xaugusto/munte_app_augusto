@@ -44,6 +44,8 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/driver/ride-offer-edit/ride-offer-edit').then((m) => m.RideOfferEdit),
         canActivate: [authGuard],
+        // Com algo alterado, sair pergunta antes de descartar (CA4).
+        canDeactivate: [confirmarDescarteGuard],
         // A oferta chega pronta ao input `oferta` da tela; a inexistente nem abre a edição (CA8).
         resolve: { oferta: rideOfferResolver },
       },

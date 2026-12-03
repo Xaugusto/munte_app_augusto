@@ -2,6 +2,7 @@ import { KeyValuePipe } from '@angular/common';
 import { Component, ErrorHandler, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { PodeSair } from '../../../core/guards/confirmar-descarte.guard';
 import { RideOfferDetalhada } from '../../../core/models/ride-offer';
 import { FalhaDeRedeError } from '../../../core/services/auth.service';
 import {
@@ -31,7 +32,7 @@ function paraHorarioLocal(iso: string): string {
   imports: [ReactiveFormsModule, KeyValuePipe],
   templateUrl: './ride-offer-edit.html',
 })
-export class RideOfferEdit implements OnInit {
+export class RideOfferEdit implements OnInit, PodeSair {
   private readonly rideOfferService = inject(RideOfferService);
   private readonly router = inject(Router);
   private readonly errorHandler = inject(ErrorHandler);
@@ -60,6 +61,13 @@ export class RideOfferEdit implements OnInit {
     return this.falhaDeRede() ? 'Tentar novamente' : 'Salvar';
   });
 
+  // A pergunta do descarte desta tela (CA4), usada pelo "Cancelar" e pelo confirmarDescarteGuard.
+  readonly mensagemDeDescarte = 'Descartar as alterações? O que você mudou será perdido.';
+
+  // Ligado depois de salvar ou de um descarte já confirmado no "Cancelar" (CA4):
+  // a saída que vem a seguir não pergunta de novo.
+  private readonly saidaLiberada = signal(false);
+
   // No ngOnInit, e não no construtor: o input só tem valor depois que a rota o liga (NG0950).
   ngOnInit(): void {
     const oferta = this.oferta();
@@ -68,6 +76,19 @@ export class RideOfferEdit implements OnInit {
       seats: oferta.totalSeats,
       notes: oferta.notes,
     });
+  }
+
+  // Chamado pelo confirmarDescarteGuard (CA4): sem nada alterado, sair não pergunta.
+  podeSair(): boolean {
+    return this.form.pristine || this.saidaLiberada();
+  }
+
+  // "Cancelar" (CA4): pergunta só se há o que perder; recusando, fica tudo como estava.
+  protected cancelar(): void {
+    if (!this.podeSair() && !window.confirm(this.mensagemDeDescarte)) return;
+
+    this.saidaLiberada.set(true);
+    void this.router.navigate(['/ofertas', this.oferta().id]);
   }
 
   // O botão desligado não basta: o submit do formulário (ex.: Enter) chega aqui sem passar por ele.
@@ -89,6 +110,7 @@ export class RideOfferEdit implements OnInit {
       .subscribe({
         // No sucesso, `enviando` fica ligado: a oferta já mudou e a tela está de saída para os detalhes.
         next: () => {
+          this.saidaLiberada.set(true);
           void this.router.navigate(['/ofertas', id], { queryParams: { atualizada: 1 } });
         },
         error: (erro: unknown) => {

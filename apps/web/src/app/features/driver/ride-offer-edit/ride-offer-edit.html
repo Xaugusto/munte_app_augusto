@@ -101,5 +101,18 @@
     >
       {{ rotuloDoBotao() }}
     </button>
+
+    <!-- type="button": dentro do <form>, sem ele o "Cancelar" enviaria a edição. -->
+    <button
+      type="button"
+      (click)="cancelar()"
+      [disabled]="enviando()"
+      class="rounded-lg border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto
+             hover:border-primaria-hover hover:text-primaria-hover
+             focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25
+             disabled:cursor-not-allowed disabled:opacity-65"
+    >
+      Cancelar
+    </button>
   </form>
 </section>
