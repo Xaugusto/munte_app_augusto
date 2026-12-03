@@ -1,13 +1,14 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, ErrorHandler, computed, inject, input } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Observable, catchError, map, of, startWith, switchMap } from 'rxjs';
 import { PONTO_NA_FACULDADE } from '../../../core/config/api.config';
 import { Endereco } from '../../../core/models/endereco';
 import { RideOfferDetalhada } from '../../../core/models/ride-offer';
 import { AuthService } from '../../../core/services/auth.service';
 import { EnderecoService } from '../../../core/services/endereco.service';
+import { RideOfferService } from '../../../core/services/ride-offer.service';
 
 type EstadoDoEndereco =
   | { estado: 'sem-cep' }
@@ -23,6 +24,9 @@ type EstadoDoEndereco =
 export class RideOfferDetail {
   private readonly enderecoService = inject(EnderecoService);
   private readonly sessao = inject(AuthService).sessao;
+  private readonly rideOfferService = inject(RideOfferService);
+  private readonly router = inject(Router);
+  private readonly errorHandler = inject(ErrorHandler);
 
   // A oferta, buscada pelo rideOfferResolver antes de a tela abrir, e ?publicada e ?atualizada da
   // URL, via withComponentInputBinding(). Oferta inexistente não chega aqui: vai à página não encontrada.
@@ -45,6 +49,22 @@ export class RideOfferDetail {
       this.sessao()?.email === this.oferta().driverId &&
       Date.parse(this.oferta().departureTime) > Date.now(),
   );
+
+  // Pergunta pela caixa de confirmação do navegador (CA5); recusando, nada muda. Só depois de
+  // apagada a oferta vai à tela Início, que mostra "Oferta excluída.".
+  protected excluir(): void {
+    if (!window.confirm('Excluir esta oferta? Ela some da busca.')) {
+      return;
+    }
+    this.rideOfferService.apagar(this.oferta().id).subscribe({
+      next: () => {
+        void this.router.navigateByUrl('/inicio?excluida=1');
+      },
+      error: (erro: unknown) => {
+        this.errorHandler.handleError(erro);
+      },
+    });
+  }
 
   // Ponto sem CEP não consulta o ViaCEP e não tem linha de endereço. Enquanto o ViaCEP não
   // responde, a linha mostra a espera (startWith). CEP que o ViaCEP não conhece (null) e qualquer

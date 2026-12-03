@@ -76,7 +76,7 @@
   - Teste primeiro: `confirmar-descarte.guard.spec.ts` prova que o guard usa a mensagem da tela quando ela tem uma (e a padrão quando não tem); `ride-offer-edit.spec.ts` prova que "Cancelar" e a saída por link, com algo alterado, perguntam "Descartar as alterações? O que você mudou será perdido." — confirmando, vai para os detalhes sem chamar `atualizar`; recusando, os valores ficam — e que sem alteração, ou depois de salvar, não pergunta. Falha antes porque a edição não tem descarte e o guard tem mensagem fixa.
   - Arquivos previstos: `core/guards/confirmar-descarte.guard.{ts,spec.ts}`, `features/driver/ride-offer-edit/ride-offer-edit.{ts,html,spec.ts}`, `app.routes.ts`
 
-- [ ] **Tarefa 9 — excluir a oferta com confirmação e avisar na tela Início**
+- [x] **Tarefa 9 — excluir a oferta com confirmação e avisar na tela Início**
   - Cobre: CA5
   - Teste primeiro: `ride-offer-detail.spec.ts` prova que "Excluir" pergunta "Excluir esta oferta? Ela some da busca."; confirmando, chama `apagar` e navega para `/inicio?excluida=1`; recusando, não chama; `inicio.spec.ts` prova que, com `excluida`, aparece "Oferta excluída.". Falha antes porque "Excluir" não faz nada e a Início não tem o aviso.
   - Arquivos previstos: `features/driver/ride-offer-detail/ride-offer-detail.{ts,html,spec.ts}`, `features/inicio/inicio.{ts,html,spec.ts}`

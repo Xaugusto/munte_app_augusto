@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { ErrorHandler, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -52,6 +52,8 @@ const DONO = 'fulano@alunos.utfpr.edu.br';
 
 let buscarPorId: ReturnType<typeof vi.fn>;
 let buscarPorCep: ReturnType<typeof vi.fn>;
+let apagar: ReturnType<typeof vi.fn>;
+let handleError: ReturnType<typeof vi.fn>;
 let sessao: ReturnType<typeof signal<{ email: string } | null>>;
 
 async function abrirNoHarness(url: string): Promise<RouterTestingHarness> {
@@ -85,6 +87,8 @@ describe('RideOfferDetail (tela da oferta)', () => {
   beforeEach(() => {
     buscarPorId = vi.fn(() => of(oferta()));
     buscarPorCep = vi.fn(() => of(ENDERECO));
+    apagar = vi.fn(() => of(undefined));
+    handleError = vi.fn();
     sessao = signal<{ email: string } | null>({ email: DONO });
     TestBed.configureTestingModule({
       providers: [
@@ -97,8 +101,9 @@ describe('RideOfferDetail (tela da oferta)', () => {
             restaurarSessao: () => Promise.resolve(),
           },
         },
-        { provide: RideOfferService, useValue: { buscarPorId } },
+        { provide: RideOfferService, useValue: { buscarPorId, apagar } },
         { provide: EnderecoService, useValue: { buscarPorCep } },
+        { provide: ErrorHandler, useValue: { handleError } },
       ],
     });
   });
@@ -298,6 +303,70 @@ describe('RideOfferDetail (tela da oferta)', () => {
       expect(valorDe(raiz, 'Sentido')).toBe('Ida');
       expect(acao(raiz, 'Editar')).toBeUndefined();
       expect(acao(raiz, 'Excluir')).toBeUndefined();
+    });
+  });
+
+  describe('US17 CA5: "Excluir" com confirmação', () => {
+    const PERGUNTA = 'Excluir esta oferta? Ela some da busca.';
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 10, 30, 12, 0));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    function responder(confirmou: boolean): ReturnType<typeof vi.spyOn> {
+      return vi.spyOn(window, 'confirm').mockReturnValue(confirmou);
+    }
+
+    async function excluir(harness: RouterTestingHarness): Promise<void> {
+      const botao = acao(harness.routeNativeElement as HTMLElement, 'Excluir');
+      expect(botao, 'botão "Excluir"').toBeTruthy();
+      botao!.click();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+    }
+
+    it('confirmando, pergunta "Excluir esta oferta? Ela some da busca.", apaga a oferta e vai para /inicio?excluida=1', async () => {
+      const confirmar = responder(true);
+      const harness = await abrirNoHarness('/ofertas/7');
+
+      await excluir(harness);
+
+      expect(confirmar).toHaveBeenCalledTimes(1);
+      expect(confirmar).toHaveBeenCalledWith(PERGUNTA);
+      expect(apagar).toHaveBeenCalledTimes(1);
+      expect(apagar).toHaveBeenCalledWith('7');
+      expect(TestBed.inject(Router).url).toBe('/inicio?excluida=1');
+      expect(handleError).not.toHaveBeenCalled();
+    });
+
+    it('recusando, não apaga a oferta e continua nos detalhes', async () => {
+      const confirmar = responder(false);
+      const harness = await abrirNoHarness('/ofertas/7');
+
+      await excluir(harness);
+
+      expect(confirmar).toHaveBeenCalledWith(PERGUNTA);
+      expect(apagar).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe('/ofertas/7');
+      expect(valorDe(harness.routeNativeElement as HTMLElement, 'Sentido')).toBe('Ida');
+    });
+
+    it('erro ao apagar é repassado ao ErrorHandler e não sai dos detalhes', async () => {
+      responder(true);
+      const erro = new Error('falha ao apagar');
+      apagar.mockReturnValue(throwError(() => erro));
+      const harness = await abrirNoHarness('/ofertas/7');
+
+      await excluir(harness);
+
+      expect(handleError).toHaveBeenCalledWith(erro);
+      expect(TestBed.inject(Router).url).toBe('/ofertas/7');
     });
   });
 });

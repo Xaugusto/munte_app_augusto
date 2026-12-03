@@ -1,4 +1,4 @@
-import { Component, ErrorHandler, inject, signal } from '@angular/core';
+import { Component, ErrorHandler, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService, FalhaAoSairError } from '../../core/services/auth.service';
 
@@ -10,6 +10,9 @@ export class Inicio {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly errorHandler = inject(ErrorHandler);
+
+  // ?excluida da URL, via withComponentInputBinding(): a oferta acabou de ser excluída nos detalhes.
+  readonly excluida = input<string>();
 
   protected readonly sessao = this.authService.sessao;
   protected readonly falhaAoSair = signal(false);
