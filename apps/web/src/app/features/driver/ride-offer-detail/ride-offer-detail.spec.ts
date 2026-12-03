@@ -7,9 +7,12 @@ import { routes } from '../../../app.routes';
 import { PONTO_NA_FACULDADE } from '../../../core/config/api.config';
 import { Endereco } from '../../../core/models/endereco';
 import { RideOfferDetalhada } from '../../../core/models/ride-offer';
-import { AuthService } from '../../../core/services/auth.service';
+import { AuthService, FalhaDeRedeError } from '../../../core/services/auth.service';
 import { EnderecoService } from '../../../core/services/endereco.service';
-import { RideOfferService } from '../../../core/services/ride-offer.service';
+import {
+  OfertaNaoAlteradaError,
+  RideOfferService,
+} from '../../../core/services/ride-offer.service';
 
 // Horário montado em hora local para o texto formatado não depender do fuso da máquina.
 const SAIDA = new Date(2026, 11, 1, 7, 30);
@@ -367,6 +370,92 @@ describe('RideOfferDetail (tela da oferta)', () => {
 
       expect(handleError).toHaveBeenCalledWith(erro);
       expect(TestBed.inject(Router).url).toBe('/ofertas/7');
+    });
+
+    const FALHA_AO_EXCLUIR =
+      'Não foi possível excluir a oferta. Verifique sua conexão e tente novamente.';
+
+    function avisoDeFalha(raiz: HTMLElement): string | undefined {
+      return Array.from(raiz.querySelectorAll('[role="alert"]'))
+        .map((el) => el.textContent?.replace(/\s+/g, ' ').trim())
+        .find((texto) => texto === FALHA_AO_EXCLUIR);
+    }
+
+    it.each([
+      ['FalhaDeRedeError', () => new FalhaDeRedeError()],
+      ['OfertaNaoAlteradaError', () => new OfertaNaoAlteradaError()],
+    ])(
+      'US17 CA10: com %s, avisa a falha, continua nos detalhes e "Excluir" segue disponível',
+      async (_nome, criarErro) => {
+        responder(true);
+        apagar.mockReturnValue(throwError(criarErro));
+        const harness = await abrirNoHarness('/ofertas/7');
+
+        await excluir(harness);
+
+        const raiz = harness.routeNativeElement as HTMLElement;
+        expect(avisoDeFalha(raiz)).toBe(FALHA_AO_EXCLUIR);
+        expect(TestBed.inject(Router).url).toBe('/ofertas/7');
+        expect(valorDe(raiz, 'Sentido')).toBe('Ida');
+        expect(valorDe(raiz, 'Vagas')).toBe('3');
+        const botao = acao(raiz, 'Excluir') as HTMLButtonElement | undefined;
+        expect(botao, 'botão "Excluir"').toBeTruthy();
+        expect(botao!.disabled).toBe(false);
+        expect(handleError).not.toHaveBeenCalled();
+      },
+    );
+
+    it('US17 CA12: com o pedido pendente, o botão fica desligado com "Excluindo…" e um segundo toque não apaga de novo', async () => {
+      const confirmar = responder(true);
+      apagar.mockReturnValue(new Subject<void>());
+      const harness = await abrirNoHarness('/ofertas/7');
+
+      await excluir(harness);
+
+      const raiz = harness.routeNativeElement as HTMLElement;
+      expect(acao(raiz, 'Excluir')).toBeUndefined();
+      const botao = acao(raiz, 'Excluindo…') as HTMLButtonElement | undefined;
+      expect(botao, 'botão "Excluindo…"').toBeTruthy();
+      expect(botao!.disabled).toBe(true);
+
+      botao!.click();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+
+      expect(apagar).toHaveBeenCalledTimes(1);
+      expect(confirmar).toHaveBeenCalledTimes(1);
+      expect(TestBed.inject(Router).url).toBe('/ofertas/7');
+    });
+
+    it('US17 CA10: depois da falha, tocar de novo pergunta outra vez, apaga de novo e o aviso some no novo pedido', async () => {
+      const confirmar = responder(true);
+      apagar.mockReturnValueOnce(throwError(() => new FalhaDeRedeError()));
+      apagar.mockReturnValueOnce(new Subject<void>());
+      const harness = await abrirNoHarness('/ofertas/7');
+      const raiz = harness.routeNativeElement as HTMLElement;
+
+      await excluir(harness);
+      expect(avisoDeFalha(raiz)).toBe(FALHA_AO_EXCLUIR);
+
+      await excluir(harness);
+
+      expect(confirmar).toHaveBeenCalledTimes(2);
+      expect(apagar).toHaveBeenCalledTimes(2);
+      expect(avisoDeFalha(raiz)).toBeUndefined();
+    });
+
+    it('US17 CA10: depois da falha, recusar a nova pergunta mantém o aviso e não apaga', async () => {
+      const confirmar = responder(true);
+      apagar.mockReturnValueOnce(throwError(() => new FalhaDeRedeError()));
+      const harness = await abrirNoHarness('/ofertas/7');
+      const raiz = harness.routeNativeElement as HTMLElement;
+
+      await excluir(harness);
+      confirmar.mockReturnValue(false);
+      await excluir(harness);
+
+      expect(apagar).toHaveBeenCalledTimes(1);
+      expect(avisoDeFalha(raiz)).toBe(FALHA_AO_EXCLUIR);
     });
   });
 });

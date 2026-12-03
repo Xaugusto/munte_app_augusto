@@ -79,12 +79,19 @@
         <button
           type="button"
           (click)="excluir()"
+          [disabled]="excluindo()"
           class="rounded-lg border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto
                  hover:border-primaria-hover hover:text-primaria-hover
-                 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+                 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25
+                 disabled:cursor-not-allowed disabled:opacity-65"
         >
-          Excluir
+          {{ excluindo() ? 'Excluindo…' : 'Excluir' }}
         </button>
+        @if (falhaAoExcluir()) {
+          <p role="alert" class="text-sm font-semibold text-perigo">
+            Não foi possível excluir a oferta. Verifique sua conexão e tente novamente.
+          </p>
+        }
       </div>
     }
   }

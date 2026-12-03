@@ -81,7 +81,7 @@
   - Teste primeiro: `ride-offer-detail.spec.ts` prova que "Excluir" pergunta "Excluir esta oferta? Ela some da busca."; confirmando, chama `apagar` e navega para `/inicio?excluida=1`; recusando, não chama; `inicio.spec.ts` prova que, com `excluida`, aparece "Oferta excluída.". Falha antes porque "Excluir" não faz nada e a Início não tem o aviso.
   - Arquivos previstos: `features/driver/ride-offer-detail/ride-offer-detail.{ts,html,spec.ts}`, `features/inicio/inicio.{ts,html,spec.ts}`
 
-- [ ] **Tarefa 10 — avisar a falha ao excluir e impedir a exclusão duplicada**
+- [x] **Tarefa 10 — avisar a falha ao excluir e impedir a exclusão duplicada**
   - Cobre: CA10 (excluir), CA12
   - Teste primeiro: `ride-offer-detail.spec.ts` prova que, com falha, aparece "Não foi possível excluir a oferta. Verifique sua conexão e tente novamente." e a oferta continua na tela com "Excluir" disponível; e que, com o pedido pendente, o botão fica desligado com "Excluindo…" e um segundo toque não chama `apagar`. Falha antes porque a falha e o estado de exclusão não são tratados.
   - Arquivos previstos: `features/driver/ride-offer-detail/ride-offer-detail.{ts,html,spec.ts}`

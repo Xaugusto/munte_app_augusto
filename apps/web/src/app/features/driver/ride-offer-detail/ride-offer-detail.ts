@@ -1,14 +1,17 @@
 import { DatePipe } from '@angular/common';
-import { Component, ErrorHandler, computed, inject, input } from '@angular/core';
+import { Component, ErrorHandler, computed, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, catchError, map, of, startWith, switchMap } from 'rxjs';
 import { PONTO_NA_FACULDADE } from '../../../core/config/api.config';
 import { Endereco } from '../../../core/models/endereco';
 import { RideOfferDetalhada } from '../../../core/models/ride-offer';
-import { AuthService } from '../../../core/services/auth.service';
+import { AuthService, FalhaDeRedeError } from '../../../core/services/auth.service';
 import { EnderecoService } from '../../../core/services/endereco.service';
-import { RideOfferService } from '../../../core/services/ride-offer.service';
+import {
+  OfertaNaoAlteradaError,
+  RideOfferService,
+} from '../../../core/services/ride-offer.service';
 
 type EstadoDoEndereco =
   | { estado: 'sem-cep' }
@@ -50,17 +53,34 @@ export class RideOfferDetail {
       Date.parse(this.oferta().departureTime) > Date.now(),
   );
 
+  // Exclusão em andamento (CA12): desliga o botão e barra um segundo pedido.
+  protected readonly excluindo = signal(false);
+
+  // O excluir falhou (CA10): sem rede, ou o banco recusou (a oferta já foi excluída ou o horário
+  // passou com a tela aberta). A oferta continua na tela, com o aviso, e "Excluir" segue disponível.
+  protected readonly falhaAoExcluir = signal(false);
+
   // Pergunta pela caixa de confirmação do navegador (CA5); recusando, nada muda. Só depois de
-  // apagada a oferta vai à tela Início, que mostra "Oferta excluída.".
+  // apagada a oferta vai à tela Início, que mostra "Oferta excluída.". O botão desligado não basta
+  // como barreira: a guarda abaixo garante que um segundo toque não pergunta nem envia de novo.
   protected excluir(): void {
+    if (this.excluindo()) return;
     if (!window.confirm('Excluir esta oferta? Ela some da busca.')) {
       return;
     }
+    this.falhaAoExcluir.set(false);
+    this.excluindo.set(true);
     this.rideOfferService.apagar(this.oferta().id).subscribe({
+      // No sucesso, `excluindo` fica ligado: a oferta já foi apagada e a tela está de saída.
       next: () => {
         void this.router.navigateByUrl('/inicio?excluida=1');
       },
       error: (erro: unknown) => {
+        this.excluindo.set(false);
+        if (erro instanceof FalhaDeRedeError || erro instanceof OfertaNaoAlteradaError) {
+          this.falhaAoExcluir.set(true);
+          return;
+        }
         this.errorHandler.handleError(erro);
       },
     });
