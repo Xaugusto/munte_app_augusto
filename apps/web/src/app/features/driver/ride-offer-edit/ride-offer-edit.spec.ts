@@ -1,14 +1,18 @@
-import { signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ErrorHandler, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Observable, of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { routes } from '../../../app.routes';
 import { MudancaDaOferta, RideOffer, RideOfferDetalhada } from '../../../core/models/ride-offer';
-import { AuthService } from '../../../core/services/auth.service';
+import { AuthService, FalhaDeRedeError } from '../../../core/services/auth.service';
 import { EnderecoService } from '../../../core/services/endereco.service';
-import { RideOfferService } from '../../../core/services/ride-offer.service';
+import {
+  OfertaNaoAlteradaError,
+  RideOfferService,
+} from '../../../core/services/ride-offer.service';
 import { RideOfferEdit } from './ride-offer-edit';
 
 // Horários montados em hora local: o texto do datetime-local não depende do fuso da máquina.
@@ -33,12 +37,14 @@ const OFERTA: RideOfferDetalhada = {
 
 let buscarPorId: ReturnType<typeof vi.fn>;
 let atualizar: ReturnType<typeof vi.fn>;
+let handleError: ReturnType<typeof vi.fn>;
 
 function configurar(comSessao: boolean): void {
   buscarPorId = vi.fn(() => of(OFERTA));
   atualizar = vi.fn((id: string, mudanca: MudancaDaOferta): Observable<RideOffer> =>
     of({ ...OFERTA, id, ...mudanca, availableSeats: mudanca.totalSeats }),
   );
+  handleError = vi.fn();
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes, withComponentInputBinding()),
@@ -54,6 +60,7 @@ function configurar(comSessao: boolean): void {
       // Depois de salvar, a tela de detalhes abre; a oferta de teste não tem CEP, então o
       // ViaCEP não é consultado.
       { provide: EnderecoService, useValue: { buscarPorCep: vi.fn() } },
+      { provide: ErrorHandler, useValue: { handleError } },
     ],
   });
 }
@@ -295,5 +302,202 @@ describe('RideOfferEdit (edição da oferta, US17)', () => {
       expect(atualizar).not.toHaveBeenCalled();
       expect(TestBed.inject(Router).url).toBe('/ofertas/7/editar');
     });
+  });
+});
+
+const MENSAGEM_DE_FALHA =
+  'Não foi possível salvar a oferta. Verifique sua conexão e tente novamente.';
+
+function alertaDeFalha(raiz: HTMLElement): HTMLElement | undefined {
+  return Array.from(raiz.querySelectorAll<HTMLElement>('[role="alert"]')).find(
+    (alerta) => alerta.textContent?.trim() === MENSAGEM_DE_FALHA,
+  );
+}
+
+function botaoDeEnvio(raiz: HTMLElement): HTMLButtonElement {
+  const botao = raiz.querySelector<HTMLButtonElement>('button[type="submit"]');
+  expect(botao, 'botão de envio').toBeTruthy();
+  return botao!;
+}
+
+async function clicar(harness: RouterTestingHarness, botao: HTMLButtonElement): Promise<void> {
+  botao.click();
+  harness.detectChanges();
+  await harness.fixture.whenStable();
+}
+
+describe('RideOfferEdit: falha ao salvar (CA10)', () => {
+  const HORARIO_DIGITADO = '2026-12-02T18:15';
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(AGORA);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // Altera os três campos e salva com o service falhando com o erro dado.
+  async function salvarComFalha(
+    erro: Error,
+  ): Promise<{ harness: RouterTestingHarness; raiz: HTMLElement }> {
+    const { harness, raiz } = await abrirEdicao();
+    digitar(harness, campoPorRotulo<HTMLInputElement>(raiz, 'Horário'), HORARIO_DIGITADO);
+    digitar(harness, campoPorRotulo<HTMLInputElement>(raiz, 'Vagas'), '2');
+    digitar(harness, campoPorRotulo<HTMLTextAreaElement>(raiz, 'Observações'), 'Saio pontual');
+    atualizar.mockReturnValueOnce(throwError(() => erro));
+
+    await clicar(harness, botaoDeEnvio(raiz));
+    return { harness, raiz };
+  }
+
+  // Falha de rede (authInterceptor) e recusa do banco (oferta excluída ou horário passado
+  // com a tela aberta, "Abandono no meio") mostram a mesma mensagem.
+  describe.each([
+    ['FalhaDeRedeError', () => new FalhaDeRedeError()],
+    ['OfertaNaoAlteradaError', () => new OfertaNaoAlteradaError()],
+  ])('com %s', (_nome, criarErro) => {
+    it('mostra a mensagem de falha como alerta, fica na edição e não vai ao ErrorHandler', async () => {
+      const { raiz } = await salvarComFalha(criarErro());
+
+      expect(atualizar).toHaveBeenCalledTimes(1);
+      expect(alertaDeFalha(raiz)).toBeTruthy();
+      expect(TestBed.inject(Router).url).toBe('/ofertas/7/editar');
+      expect(handleError).not.toHaveBeenCalled();
+    });
+
+    it('o que foi digitado continua nos campos', async () => {
+      const { raiz } = await salvarComFalha(criarErro());
+
+      expect(campoPorRotulo<HTMLInputElement>(raiz, 'Horário').value).toBe(HORARIO_DIGITADO);
+      expect(campoPorRotulo<HTMLInputElement>(raiz, 'Vagas').value).toBe('2');
+      expect(campoPorRotulo<HTMLTextAreaElement>(raiz, 'Observações').value).toBe('Saio pontual');
+    });
+
+    it('o botão de envio passa a se chamar "Tentar novamente" e fica ligado', async () => {
+      const { raiz } = await salvarComFalha(criarErro());
+
+      const botao = botaoDeEnvio(raiz);
+      expect(botao.textContent?.trim()).toBe('Tentar novamente');
+      expect(botao.disabled).toBe(false);
+    });
+  });
+
+  it('"Tentar novamente" reenvia os mesmos valores sem redigitar e, com sucesso, leva a /ofertas/<id>?atualizada=1', async () => {
+    const { harness, raiz } = await salvarComFalha(new FalhaDeRedeError());
+    const primeiroEnvio: unknown = atualizar.mock.calls[0];
+
+    await clicar(harness, botaoDeEnvio(raiz));
+
+    expect(atualizar).toHaveBeenCalledTimes(2);
+    expect(atualizar.mock.calls[1]).toStrictEqual(primeiroEnvio);
+    expect(TestBed.inject(Router).url).toBe('/ofertas/7?atualizada=1');
+  });
+
+  it('ao reenviar, a mensagem de falha some enquanto o servidor não responde', async () => {
+    const { harness, raiz } = await salvarComFalha(new FalhaDeRedeError());
+    atualizar.mockReturnValueOnce(new Subject<RideOffer>());
+
+    await clicar(harness, botaoDeEnvio(raiz));
+
+    expect(alertaDeFalha(raiz)).toBeUndefined();
+  });
+
+  it('erro que não é de rede nem recusa (ex.: 500) não mostra a mensagem de falha e é repassado ao ErrorHandler', async () => {
+    const erroDoServidor = new HttpErrorResponse({ status: 500 });
+    const { raiz } = await salvarComFalha(erroDoServidor);
+
+    expect(alertaDeFalha(raiz)).toBeUndefined();
+    expect(handleError).toHaveBeenCalledWith(erroDoServidor);
+    expect(TestBed.inject(Router).url).toBe('/ofertas/7/editar');
+  });
+});
+
+describe('RideOfferEdit: envio em andamento (CA11)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(AGORA);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // O Enter num campo dispara o submit do formulário sem passar pelo clique no botão.
+  function enviarPeloFormulario(harness: RouterTestingHarness, raiz: HTMLElement): void {
+    raiz.querySelector('form')!.dispatchEvent(new Event('submit'));
+    harness.detectChanges();
+  }
+
+  // Toca em "Salvar" com o servidor ainda sem responder.
+  async function salvarComEnvioPendente(): Promise<{
+    harness: RouterTestingHarness;
+    raiz: HTMLElement;
+    resposta: Subject<RideOffer>;
+  }> {
+    const { harness, raiz } = await abrirEdicao();
+    const resposta = new Subject<RideOffer>();
+    atualizar.mockReturnValueOnce(resposta);
+
+    botaoDeEnvio(raiz).click();
+    harness.detectChanges();
+    return { harness, raiz, resposta };
+  }
+
+  it('com o envio pendente, o botão fica desligado com o texto "Salvando…"', async () => {
+    const { raiz } = await salvarComEnvioPendente();
+
+    const botao = botaoDeEnvio(raiz);
+    expect(botao.disabled).toBe(true);
+    expect(botao.textContent?.trim()).toBe('Salvando…');
+    expect(atualizar).toHaveBeenCalledTimes(1);
+  });
+
+  it('com o envio pendente, um segundo toque ou um Enter não chamam o service de novo', async () => {
+    const { harness, raiz } = await salvarComEnvioPendente();
+
+    botaoDeEnvio(raiz).click();
+    harness.detectChanges();
+    enviarPeloFormulario(harness, raiz);
+
+    expect(atualizar).toHaveBeenCalledTimes(1);
+  });
+
+  it('reenviando depois de uma falha, "Salvando…" aparece no lugar de "Tentar novamente"', async () => {
+    const { harness, raiz, resposta } = await salvarComEnvioPendente();
+    resposta.error(new FalhaDeRedeError());
+    harness.detectChanges();
+    atualizar.mockReturnValueOnce(new Subject<RideOffer>());
+
+    botaoDeEnvio(raiz).click();
+    harness.detectChanges();
+
+    const botao = botaoDeEnvio(raiz);
+    expect(botao.disabled).toBe(true);
+    expect(botao.textContent?.trim()).toBe('Salvando…');
+  });
+
+  it('depois do sucesso, enquanto a tela ainda não saiu, um novo envio não chama o service de novo', async () => {
+    const { harness, raiz, resposta } = await salvarComEnvioPendente();
+
+    resposta.next({ ...OFERTA });
+    resposta.complete();
+    enviarPeloFormulario(harness, raiz);
+
+    expect(atualizar).toHaveBeenCalledTimes(1);
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/ofertas/7?atualizada=1');
+  });
+
+  it('depois de um erro que não é de rede, o botão volta a ligar, como "Salvar"', async () => {
+    const { harness, raiz, resposta } = await salvarComEnvioPendente();
+
+    resposta.error(new HttpErrorResponse({ status: 500 }));
+    harness.detectChanges();
+
+    const botao = botaoDeEnvio(raiz);
+    expect(botao.disabled).toBe(false);
+    expect(botao.textContent?.trim()).toBe('Salvar');
   });
 });

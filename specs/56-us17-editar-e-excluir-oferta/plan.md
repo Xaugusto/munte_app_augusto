@@ -66,7 +66,7 @@
   - Teste primeiro: `ride-offer-edit.spec.ts` prova que salvar chama `atualizar` com os valores digitados e navega para `/ofertas/<id>?atualizada=1`; `ride-offer-detail.spec.ts` prova que, com `atualizada`, aparece "Oferta atualizada.". Falha antes porque não há envio nem aviso.
   - Arquivos previstos: `features/driver/ride-offer-edit/ride-offer-edit.{ts,html,spec.ts}`, `features/driver/ride-offer-detail/ride-offer-detail.{ts,html,spec.ts}`
 
-- [ ] **Tarefa 7 — avisar a falha ao salvar sem perder o que foi digitado, e impedir o envio duplo**
+- [x] **Tarefa 7 — avisar a falha ao salvar sem perder o que foi digitado, e impedir o envio duplo**
   - Cobre: CA10 (salvar), CA11
   - Teste primeiro: `ride-offer-edit.spec.ts` prova que, com `FalhaDeRedeError` ou `OfertaNaoAlteradaError`, aparece "Não foi possível salvar a oferta. Verifique sua conexão e tente novamente.", os campos mantêm os valores e o botão vira "Tentar novamente"; e que, com o envio pendente, o botão fica desligado com "Salvando…" e um segundo toque não chama o service. Falha antes porque a falha e o estado de envio não são tratados.
   - Arquivos previstos: `features/driver/ride-offer-edit/ride-offer-edit.{ts,html,spec.ts}`

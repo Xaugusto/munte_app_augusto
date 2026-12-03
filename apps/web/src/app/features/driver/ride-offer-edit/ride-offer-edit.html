@@ -84,16 +84,22 @@
       }
     </div>
 
+    @if (falhaDeRede()) {
+      <p role="alert" class="text-sm font-semibold text-perigo">
+        Não foi possível salvar a oferta. Verifique sua conexão e tente novamente.
+      </p>
+    }
+
     <button
       type="submit"
-      [disabled]="form.invalid"
+      [disabled]="form.invalid || enviando()"
       class="rounded-lg border border-primaria bg-primaria px-4 py-2 text-sm font-semibold text-white
              hover:border-primaria-hover hover:bg-primaria-hover
              focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25
              disabled:cursor-not-allowed disabled:border-desabilitado disabled:bg-desabilitado
              disabled:text-desabilitado-texto disabled:opacity-65"
     >
-      Salvar
+      {{ rotuloDoBotao() }}
     </button>
   </form>
 </section>

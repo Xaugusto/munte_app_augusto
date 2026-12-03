@@ -1,9 +1,13 @@
 import { KeyValuePipe } from '@angular/common';
-import { Component, OnInit, inject, input } from '@angular/core';
+import { Component, ErrorHandler, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { RideOfferDetalhada } from '../../../core/models/ride-offer';
-import { RideOfferService } from '../../../core/services/ride-offer.service';
+import { FalhaDeRedeError } from '../../../core/services/auth.service';
+import {
+  OfertaNaoAlteradaError,
+  RideOfferService,
+} from '../../../core/services/ride-offer.service';
 import {
   mensagensDeErroDaOferta,
   validadoresDasObservacoes,
@@ -30,6 +34,7 @@ function paraHorarioLocal(iso: string): string {
 export class RideOfferEdit implements OnInit {
   private readonly rideOfferService = inject(RideOfferService);
   private readonly router = inject(Router);
+  private readonly errorHandler = inject(ErrorHandler);
 
   // A oferta, buscada pelo rideOfferResolver antes de a tela abrir, via withComponentInputBinding().
   readonly oferta = input.required<RideOfferDetalhada>();
@@ -43,6 +48,18 @@ export class RideOfferEdit implements OnInit {
 
   protected readonly mensagensDeErro = mensagensDeErroDaOferta;
 
+  // O salvar falhou (CA10): sem rede, ou o banco recusou (a oferta foi excluída ou o horário
+  // passou com a tela aberta). Os campos ficam como estavam, com o aviso.
+  protected readonly falhaDeRede = signal(false);
+
+  // Envio em andamento (CA11): desliga o botão e barra um segundo envio.
+  protected readonly enviando = signal(false);
+
+  protected readonly rotuloDoBotao = computed(() => {
+    if (this.enviando()) return 'Salvando…';
+    return this.falhaDeRede() ? 'Tentar novamente' : 'Salvar';
+  });
+
   // No ngOnInit, e não no construtor: o input só tem valor depois que a rota o liga (NG0950).
   ngOnInit(): void {
     const oferta = this.oferta();
@@ -55,11 +72,13 @@ export class RideOfferEdit implements OnInit {
 
   // O botão desligado não basta: o submit do formulário (ex.: Enter) chega aqui sem passar por ele.
   protected salvar(): void {
-    if (this.form.invalid) return;
+    if (this.form.invalid || this.enviando()) return;
 
     // Daqui em diante o formulário é válido (CA3): as vagas já estão preenchidas.
     const { departureTime, seats, notes } = this.form.getRawValue();
     const id = this.oferta().id;
+    this.falhaDeRede.set(false);
+    this.enviando.set(true);
     this.rideOfferService
       .atualizar(id, {
         // O datetime-local entrega "AAAA-MM-DDTHH:mm" em hora local; new Date lê assim e o ISO sai em UTC.
@@ -67,8 +86,19 @@ export class RideOfferEdit implements OnInit {
         totalSeats: seats as number,
         notes,
       })
-      .subscribe(() => {
-        void this.router.navigate(['/ofertas', id], { queryParams: { atualizada: 1 } });
+      .subscribe({
+        // No sucesso, `enviando` fica ligado: a oferta já mudou e a tela está de saída para os detalhes.
+        next: () => {
+          void this.router.navigate(['/ofertas', id], { queryParams: { atualizada: 1 } });
+        },
+        error: (erro: unknown) => {
+          this.enviando.set(false);
+          if (erro instanceof FalhaDeRedeError || erro instanceof OfertaNaoAlteradaError) {
+            this.falhaDeRede.set(true);
+            return;
+          }
+          this.errorHandler.handleError(erro);
+        },
       });
   }
 }
