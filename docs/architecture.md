@@ -1,9 +1,9 @@
 🏗️ Architecture Decision Record (ADR) — Caronas UTFPR
 Projeto: Caronas UTFPR
 
-Versão: 1.9.0 · dados do app no Supabase Postgres (REST + RLS); json-server removido
+Versão: 1.10.0 · US17: editar e excluir a própria oferta (resolver, página não encontrada, RLS com oferta futura)
 
-Última atualização: 2026-12-01
+Última atualização: 2026-12-03
 🤖 Este documento é a régua técnica do semestre. O /utf-setup, os implementadores e os revisores consultam aqui. Dependência que não estiver aqui não entra no projeto.
 
 1. Frontend — Angular 20+ (Standalone)
@@ -87,6 +87,7 @@ apps/web/src/app/
 ├── core/                              # ProvidedIn: 'root' — singleton app-wide
 │   ├── services/                      # Data Services (RideService, AuthService, NotificationService, EnderecoService → ViaCEP)
 │   ├── guards/                        # Functional Route Guards (authGuard, confirmarDescarteGuard)
+│   ├── resolvers/                     # Functional Resolvers (rideOfferResolver: busca a oferta antes de abrir a tela)
 │   ├── interceptors/                  # Functional HTTP Interceptors (authInterceptor, errorInterceptor)
 │   ├── config/                        # Constantes de configuração (API_URL, VIACEP_URL, PONTO_NA_FACULDADE)
 │   └── models/                        # Interfaces/Types compartilhados (User, RideOffer, RideRequest, Notification, etc.)
@@ -97,7 +98,8 @@ apps/web/src/app/
 └── features/                          # Uma pasta por domínio de negócio (lazy loaded)
     ├── auth/                          # Login, callback, registro veículo
     ├── inicio/                        # Tela Início pós-login (protegida pelo authGuard)
-    ├── driver/                        # Criar oferta, gestão solicitações, minhas caronas (motorista)
+    ├── nao-encontrada/                # Página não encontrada (endereço desconhecido ou oferta inexistente)
+    ├── driver/                        # Criar, ver detalhes, editar e excluir oferta; gestão solicitações, minhas caronas (motorista)
     ├── passenger/                     # Buscar caronas, detalhe oferta, solicitação, minhas caronas (passageiro)
     ├── notifications/                 # Sino / central de notificações
     └── shared/                        # Feature-level shared (ex.: ride-card usado por driver + passenger)
@@ -237,11 +239,11 @@ Regras, em português (decisão da equipe; o PRD não fixa):
 Tabela	Dono	Ler	Criar	Atualizar	Apagar
 neighborhoods	nenhum (dado de referência)	quem entrou no app	ninguém pelo app (só pelo SQL/painel)	ninguém pelo app	ninguém pelo app
 pickup_points	nenhum (dado de referência)	quem entrou no app	ninguém pelo app	ninguém pelo app	ninguém pelo app
-ride_offers	driver_id	quem entrou no app vê todas as ofertas (a busca da US02 precisa)	quem entrou, e só em nome próprio (driver_id = a própria conta e driver_email = o e-mail da própria sessão)	só o motorista dono da oferta, e sem trocá-la de dono nem de e-mail	só o motorista dono da oferta
+ride_offers	driver_id	quem entrou no app vê todas as ofertas (a busca da US02 precisa)	quem entrou, e só em nome próprio (driver_id = a própria conta e driver_email = o e-mail da própria sessão)	só o motorista dono da oferta, só enquanto o horário não passou, e sem trocá-la de dono nem de e-mail	só o motorista dono da oferta, e só enquanto o horário não passou
 Sem login ninguém lê nada: um pedido sem token devolve lista vazia.
 driver_email existe para a tela mostrar o motorista sem mudar: o cartão da busca (US02) mostra o e-mail, e o RideOfferService entrega driver_email no campo driverId do modelo. O dono, para o RLS, continua sendo o driver_id (uuid).
 GRANTs: anon só tem select (sem política, o RLS devolve []); authenticated lê bairros e pontos e tem as quatro operações em ride_offers, limitadas ao dono pelo RLS. Sem GRANT, a REST responde 42501 antes do RLS.
-O banco também confere as regras da US01 (a fechadura, além da placa na tela): total_seats de 1 a 4, available_seats entre 0 e total_seats, notes com até 200 caracteres, direction e status só com os valores do glossário, e o ponto precisa pertencer ao bairro da oferta. "Horário no futuro" continua na tela (um CHECK com now() não é confiável no Postgres).
+O banco também confere as regras da US01 (a fechadura, além da placa na tela): total_seats de 1 a 4, available_seats entre 0 e total_seats, notes com até 200 caracteres, direction e status só com os valores do glossário, e o ponto precisa pertencer ao bairro da oferta. "Horário no futuro" continua na tela (um CHECK com now() não é confiável no Postgres). Já para atualizar e apagar, a política de RLS confere departure_time > now() no USING (US17, RN16): a política é avaliada a cada pedido, então o now() vale ali. Um PATCH ou DELETE recusado pelo RLS não dá erro: o PostgREST devolve [] (nenhuma linha), e o RideOfferService transforma isso em OfertaNaoAlteradaError.
 7. Padrões Estruturais Cobrados pelos IDs (do checklist.md)
 ID	Padrão Declarado
 ID4	Standalone Components — todos os componentes são standalone; nenhum NgModule no projeto. Bootstrap via bootstrapApplication() com provideRouter(), provideHttpClient(), provideAnimations().
@@ -259,7 +261,7 @@ ID15	Services com inject() — comunicação entre componentes não-hierárquico
 ID16	Roteamento funcional provideRouter() + withComponentInputBinding() — rotas em app.routes.ts: export const routes: Routes = [...]; bootstrap: provideRouter(routes, withComponentInputBinding()). Parâmetros da URL viram input() no componente destino.
 ID17	Consumo de parâmetros via input() — no componente: rideId = input.required<string>(); — o router popula automaticamente via withComponentInputBinding().
 ID18	Rotas aninhadas (child routes) — a casca Shell (shared/components/shell/, com Header, <main><router-outlet /></main> e Footer) é a rota pai em app.routes.ts: { path: '', component: Shell, children: [...] }; as telas são filhas, carregadas com loadComponent: () => import('./features/passenger/ride-search/ride-search').then(m => m.RideSearch). O template do App fica só com <router-outlet />.
-ID19	Functional Guards + Resolvers — authGuard: CanActivateFn aguarda a restauração inicial da sessão pelo AuthService (supabase-js) antes de decidir: com sessão válida libera a rota; sem sessão, redireciona para /entrar e exige novo link (US13). Ligado na rota com canActivate: [authGuard]. Guard de saída: confirmarDescarteGuard: CanDeactivateFn<PodeSair> = (tela) => tela.podeSair() || window.confirm(...) — ligado com canDeactivate: [confirmarDescarteGuard]; PodeSair mora em core/guards/ para o guard não importar features/. Resolver: rideResolver = () => inject(RideService).getById(inject(ActivatedRoute).snapshot.params['id']);.
+ID19	Functional Guards + Resolvers — authGuard: CanActivateFn aguarda a restauração inicial da sessão pelo AuthService (supabase-js) antes de decidir: com sessão válida libera a rota; sem sessão, redireciona para /entrar e exige novo link (US13). Ligado na rota com canActivate: [authGuard]. Guard de saída: confirmarDescarteGuard: CanDeactivateFn<PodeSair> = (tela) => tela.podeSair() || window.confirm(...) — ligado com canDeactivate: [confirmarDescarteGuard]; PodeSair mora em core/guards/ para o guard não importar features/. A tela pode declarar mensagemDeDescarte? (PodeSair) e o guard usa tela.mensagemDeDescarte ?? MENSAGEM_DE_DESCARTE (a edição da US17 pergunta "Descartar as alterações?"). Resolver: rideOfferResolver: ResolveFn<RideOfferDetalhada> em core/resolvers/ busca a oferta por RideOfferService.buscarPorId(route.paramMap id); sem oferta, devolve new RedirectCommand(router.parseUrl('/pagina-nao-encontrada')). Ligado com resolve: { oferta: rideOfferResolver } em ofertas/:id e ofertas/:id/editar; a chave vira o input oferta da tela pelo withComponentInputBinding().
 ID20	Requisições GET assíncronas a uma API pública — EnderecoService.buscarPorCep(cep) faz this.http.get(`${VIACEP_URL}/${cep}/json/`) no ViaCEP e devolve Observable<Endereco | null> ({ "erro": "true" } vira null); a tela de detalhes da oferta o consome com toSignal(toObservable(oferta).pipe(switchMap(...))), com startWith (carregando) e catchError (indisponível) dentro do switchMap.
 ID21	Auth por link com Supabase Auth — AuthService encapsula @supabase/supabase-js: signInWithOtp({ email, options: { emailRedirectTo } }), retorno pelo link, getSession(), onAuthStateChange() e estado via signals (autenticado(), accessToken()). Sem senha e sem cadastro manual: "Criar conta" é o primeiro acesso pelo link. Somente @alunos.utfpr.edu.br; link válido por 1 hora; expirado/inválido bloqueia e permite pedir outro; falha de rede informa o erro e permite tentar de novo. Sessão expirada em rota protegida exige novo link (US13). Token enviado pelo interceptor só à API_URL e só com sessão ativa.
 ID22	CRUD no BaaS — os Services expõem criar, buscar/listar, atualizar e apagar mapeando para a API REST do Supabase via HttpClient: GET /rest/v1/<tabela>?select=... (com filtros eq.), POST (Prefer: return=representation), PATCH ?id=eq.<id> e DELETE ?id=eq.<id>. O supabase-js não é usado para dados (Seção 2.1). Desde a #47, API_URL é <url do projeto>/rest/v1 e o json-server saiu do repositório.
@@ -300,6 +302,7 @@ Data	Versão	O que mudou
 2026-11-30	1.7.0	US16 (#46): Supabase Auth implementado; removidos MagicLink (glossário e ER), coleção magicLinks e munte.sessao (Seção 8); sessão mantida pelo supabase-js e encapsulada no AuthService
 2026-12-01	1.8.0	Atividade 15, passo 1: decisão de usar HttpClient direto na REST do Supabase para os dados, com o supabase-js só no login (Seção 2.1); tabelas neighborhoods, pickup_points e ride_offers, dono e regras por linha em português (Seção 6.1); supabase/schema.sql; ID22 alinhado à REST
 2026-12-01	1.9.0	Atividade 15, passo 3 (#47): services de dados na REST do Supabase (API_URL = <projeto>/rest/v1); authInterceptor põe apikey e token só no Supabase e trata 401 (vai para /entrar) e status 0 (FalhaDeRedeError); driver_email em ride_offers para a tela mostrar o motorista; json-server, db.json e o script api removidos (Seções 2, 3, 4, 6.1, 8 e 9; ID22 e ID23)
+2026-12-03	1.10.0	US17 (#56): pastas core/resolvers/ e features/nao-encontrada/ (Seção 4); RLS de UPDATE e DELETE em ride_offers exige departure_time > now(), e [] vira OfertaNaoAlteradaError (Seção 6.1); ID19 com o rideOfferResolver real (RedirectCommand para a página não encontrada) e o mensagemDeDescarte opcional do PodeSair
 
 
 Próximo passo: /utf-setup — o aluno lê fora do chat; o commit é dele.

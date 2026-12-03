@@ -1,7 +1,7 @@
 import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router, provideRouter } from '@angular/router';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { routes } from '../../app.routes';
@@ -60,7 +60,7 @@ describe('Inicio (tela Início)', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       providers: [
-        provideRouter(routes),
+        provideRouter(routes, withComponentInputBinding()),
         {
           provide: SUPABASE_CLIENT,
           useValue: { auth: cliente } as unknown as SupabaseClient,
@@ -74,9 +74,9 @@ describe('Inicio (tela Início)', () => {
     localStorage.clear();
   });
 
-  async function abrirInicio(): Promise<Contexto> {
+  async function abrirInicio(url = '/inicio'): Promise<Contexto> {
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/inicio');
+    await harness.navigateByUrl(url);
     await harness.fixture.whenStable();
     harness.detectChanges();
 
@@ -144,5 +144,18 @@ describe('Inicio (tela Início)', () => {
     expect(TestBed.inject(AuthService).autenticado()).toBe(false);
     expect(TestBed.inject(Router).url).toBe('/entrar');
     expect(handleError).not.toHaveBeenCalled();
+  });
+
+  it('US17 CA5: com ?excluida=1, mostra o aviso "Oferta excluída."', async () => {
+    const { raiz } = await abrirInicio('/inicio?excluida=1');
+
+    expect(raiz.querySelector('[role="status"]')?.textContent?.trim()).toBe('Oferta excluída.');
+  });
+
+  it('US17 CA5: sem ?excluida, o aviso "Oferta excluída." não aparece', async () => {
+    const { raiz } = await abrirInicio();
+
+    expect(raiz.textContent).toContain(`Você entrou como ${EMAIL}`);
+    expect(raiz.textContent).not.toContain('Oferta excluída.');
   });
 });

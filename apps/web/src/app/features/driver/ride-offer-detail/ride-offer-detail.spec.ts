@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { ErrorHandler, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -7,9 +7,12 @@ import { routes } from '../../../app.routes';
 import { PONTO_NA_FACULDADE } from '../../../core/config/api.config';
 import { Endereco } from '../../../core/models/endereco';
 import { RideOfferDetalhada } from '../../../core/models/ride-offer';
-import { AuthService } from '../../../core/services/auth.service';
+import { AuthService, FalhaDeRedeError } from '../../../core/services/auth.service';
 import { EnderecoService } from '../../../core/services/endereco.service';
-import { RideOfferService } from '../../../core/services/ride-offer.service';
+import {
+  OfertaNaoAlteradaError,
+  RideOfferService,
+} from '../../../core/services/ride-offer.service';
 
 // Horário montado em hora local para o texto formatado não depender do fuso da máquina.
 const SAIDA = new Date(2026, 11, 1, 7, 30);
@@ -48,8 +51,13 @@ const PONTO_COM_CEP: RideOfferDetalhada['pickupPoint'] = {
   cep: '80010010',
 };
 
+const DONO = 'fulano@alunos.utfpr.edu.br';
+
 let buscarPorId: ReturnType<typeof vi.fn>;
 let buscarPorCep: ReturnType<typeof vi.fn>;
+let apagar: ReturnType<typeof vi.fn>;
+let handleError: ReturnType<typeof vi.fn>;
+let sessao: ReturnType<typeof signal<{ email: string } | null>>;
 
 async function abrirNoHarness(url: string): Promise<RouterTestingHarness> {
   const harness = await RouterTestingHarness.create();
@@ -61,6 +69,13 @@ async function abrirNoHarness(url: string): Promise<RouterTestingHarness> {
 
 async function abrir(url: string): Promise<HTMLElement> {
   return (await abrirNoHarness(url)).routeNativeElement as HTMLElement;
+}
+
+// Link ou botão cujo texto é exatamente o rótulo dado.
+function acao(raiz: HTMLElement, rotulo: string): HTMLElement | undefined {
+  return Array.from(raiz.querySelectorAll<HTMLElement>('a, button')).find(
+    (el) => el.textContent?.trim() === rotulo,
+  );
 }
 
 // Valor do <dd> que acompanha o <dt> com o rótulo dado.
@@ -75,19 +90,23 @@ describe('RideOfferDetail (tela da oferta)', () => {
   beforeEach(() => {
     buscarPorId = vi.fn(() => of(oferta()));
     buscarPorCep = vi.fn(() => of(ENDERECO));
+    apagar = vi.fn(() => of(undefined));
+    handleError = vi.fn();
+    sessao = signal<{ email: string } | null>({ email: DONO });
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
         {
           provide: AuthService,
           useValue: {
-            sessao: signal({ email: 'fulano@alunos.utfpr.edu.br' }),
+            sessao,
             autenticado: signal(true),
             restaurarSessao: () => Promise.resolve(),
           },
         },
-        { provide: RideOfferService, useValue: { buscarPorId } },
+        { provide: RideOfferService, useValue: { buscarPorId, apagar } },
         { provide: EnderecoService, useValue: { buscarPorCep } },
+        { provide: ErrorHandler, useValue: { handleError } },
       ],
     });
   });
@@ -216,19 +235,227 @@ describe('RideOfferDetail (tela da oferta)', () => {
     expect(raiz.textContent).not.toContain('Oferta publicada.');
   });
 
-  it('CA14: id desconhecido mostra "Oferta não encontrada." com link para a tela Início', async () => {
+  it('US17 CA2: com ?atualizada=1, mostra o aviso "Oferta atualizada." e os dados da oferta', async () => {
+    buscarPorId.mockReturnValue(
+      of(oferta({ totalSeats: 2, availableSeats: 2, notes: 'Saio pontual' })),
+    );
+
+    const raiz = await abrir('/ofertas/7?atualizada=1');
+
+    expect(raiz.querySelector('[role="status"]')?.textContent?.trim()).toBe('Oferta atualizada.');
+    expect(valorDe(raiz, 'Vagas')).toBe('2');
+    expect(valorDe(raiz, 'Observações')).toBe('Saio pontual');
+  });
+
+  it('US17 CA2: sem ?atualizada, o aviso "Oferta atualizada." não aparece', async () => {
+    const raiz = await abrir('/ofertas/7');
+
+    expect(valorDe(raiz, 'Sentido')).toBe('Ida');
+    expect(raiz.textContent).not.toContain('Oferta atualizada.');
+  });
+
+  it('US17 CA8: id de oferta inexistente leva à página não encontrada, sem abrir os detalhes', async () => {
     buscarPorId.mockReturnValue(of(null));
 
     const raiz = await abrir('/ofertas/999');
 
     expect(buscarPorId).toHaveBeenCalledWith('999');
-    expect(raiz.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-      'Oferta não encontrada.',
+    expect(TestBed.inject(Router).url).toBe('/pagina-nao-encontrada');
+    expect(raiz.querySelector('h1')?.textContent?.trim()).toBe('Página não encontrada');
+    expect(raiz.querySelector('app-ride-offer-detail')).toBeNull();
+    expect(raiz.textContent).not.toContain('Oferta não encontrada.');
+  });
+
+  describe('US17: ações "Editar" e "Excluir"', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('US17 CA1: o dono de oferta que ainda não aconteceu vê "Editar" (link para a edição) e "Excluir"', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 10, 30, 12, 0));
+
+      const raiz = await abrir('/ofertas/7');
+
+      const editar = acao(raiz, 'Editar');
+      expect(editar?.tagName).toBe('A');
+      expect(editar?.getAttribute('href')).toBe('/ofertas/7/editar');
+      const excluir = acao(raiz, 'Excluir');
+      expect(excluir?.tagName).toBe('BUTTON');
+      expect(excluir?.getAttribute('type')).toBe('button');
+    });
+
+    it('US17 CA1: quem não publicou a oferta não vê "Editar" nem "Excluir"', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 10, 30, 12, 0));
+      sessao.set({ email: 'ciclano@alunos.utfpr.edu.br' });
+
+      const raiz = await abrir('/ofertas/7');
+
+      expect(valorDe(raiz, 'Sentido')).toBe('Ida');
+      expect(acao(raiz, 'Editar')).toBeUndefined();
+      expect(acao(raiz, 'Excluir')).toBeUndefined();
+    });
+
+    it('US17 CA7: o dono de oferta cujo horário já passou não vê "Editar" nem "Excluir"', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 11, 1, 7, 31));
+
+      const raiz = await abrir('/ofertas/7');
+
+      expect(valorDe(raiz, 'Sentido')).toBe('Ida');
+      expect(acao(raiz, 'Editar')).toBeUndefined();
+      expect(acao(raiz, 'Excluir')).toBeUndefined();
+    });
+  });
+
+  describe('US17 CA5: "Excluir" com confirmação', () => {
+    const PERGUNTA = 'Excluir esta oferta? Ela some da busca.';
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 10, 30, 12, 0));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    function responder(confirmou: boolean): ReturnType<typeof vi.spyOn> {
+      return vi.spyOn(window, 'confirm').mockReturnValue(confirmou);
+    }
+
+    async function excluir(harness: RouterTestingHarness): Promise<void> {
+      const botao = acao(harness.routeNativeElement as HTMLElement, 'Excluir');
+      expect(botao, 'botão "Excluir"').toBeTruthy();
+      botao!.click();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+    }
+
+    it('confirmando, pergunta "Excluir esta oferta? Ela some da busca.", apaga a oferta e vai para /inicio?excluida=1', async () => {
+      const confirmar = responder(true);
+      const harness = await abrirNoHarness('/ofertas/7');
+
+      await excluir(harness);
+
+      expect(confirmar).toHaveBeenCalledTimes(1);
+      expect(confirmar).toHaveBeenCalledWith(PERGUNTA);
+      expect(apagar).toHaveBeenCalledTimes(1);
+      expect(apagar).toHaveBeenCalledWith('7');
+      expect(TestBed.inject(Router).url).toBe('/inicio?excluida=1');
+      expect(handleError).not.toHaveBeenCalled();
+    });
+
+    it('recusando, não apaga a oferta e continua nos detalhes', async () => {
+      const confirmar = responder(false);
+      const harness = await abrirNoHarness('/ofertas/7');
+
+      await excluir(harness);
+
+      expect(confirmar).toHaveBeenCalledWith(PERGUNTA);
+      expect(apagar).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe('/ofertas/7');
+      expect(valorDe(harness.routeNativeElement as HTMLElement, 'Sentido')).toBe('Ida');
+    });
+
+    it('erro ao apagar é repassado ao ErrorHandler e não sai dos detalhes', async () => {
+      responder(true);
+      const erro = new Error('falha ao apagar');
+      apagar.mockReturnValue(throwError(() => erro));
+      const harness = await abrirNoHarness('/ofertas/7');
+
+      await excluir(harness);
+
+      expect(handleError).toHaveBeenCalledWith(erro);
+      expect(TestBed.inject(Router).url).toBe('/ofertas/7');
+    });
+
+    const FALHA_AO_EXCLUIR =
+      'Não foi possível excluir a oferta. Verifique sua conexão e tente novamente.';
+
+    function avisoDeFalha(raiz: HTMLElement): string | undefined {
+      return Array.from(raiz.querySelectorAll('[role="alert"]'))
+        .map((el) => el.textContent?.replace(/\s+/g, ' ').trim())
+        .find((texto) => texto === FALHA_AO_EXCLUIR);
+    }
+
+    it.each([
+      ['FalhaDeRedeError', () => new FalhaDeRedeError()],
+      ['OfertaNaoAlteradaError', () => new OfertaNaoAlteradaError()],
+    ])(
+      'US17 CA10: com %s, avisa a falha, continua nos detalhes e "Excluir" segue disponível',
+      async (_nome, criarErro) => {
+        responder(true);
+        apagar.mockReturnValue(throwError(criarErro));
+        const harness = await abrirNoHarness('/ofertas/7');
+
+        await excluir(harness);
+
+        const raiz = harness.routeNativeElement as HTMLElement;
+        expect(avisoDeFalha(raiz)).toBe(FALHA_AO_EXCLUIR);
+        expect(TestBed.inject(Router).url).toBe('/ofertas/7');
+        expect(valorDe(raiz, 'Sentido')).toBe('Ida');
+        expect(valorDe(raiz, 'Vagas')).toBe('3');
+        const botao = acao(raiz, 'Excluir') as HTMLButtonElement | undefined;
+        expect(botao, 'botão "Excluir"').toBeTruthy();
+        expect(botao!.disabled).toBe(false);
+        expect(handleError).not.toHaveBeenCalled();
+      },
     );
-    const link = Array.from(raiz.querySelectorAll('a')).find(
-      (a) => a.getAttribute('href') === '/inicio',
-    );
-    expect(link, 'link para /inicio').toBeTruthy();
-    expect(raiz.querySelector('dl')).toBeNull();
+
+    it('US17 CA12: com o pedido pendente, o botão fica desligado com "Excluindo…" e um segundo toque não apaga de novo', async () => {
+      const confirmar = responder(true);
+      apagar.mockReturnValue(new Subject<void>());
+      const harness = await abrirNoHarness('/ofertas/7');
+
+      await excluir(harness);
+
+      const raiz = harness.routeNativeElement as HTMLElement;
+      expect(acao(raiz, 'Excluir')).toBeUndefined();
+      const botao = acao(raiz, 'Excluindo…') as HTMLButtonElement | undefined;
+      expect(botao, 'botão "Excluindo…"').toBeTruthy();
+      expect(botao!.disabled).toBe(true);
+
+      botao!.click();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+
+      expect(apagar).toHaveBeenCalledTimes(1);
+      expect(confirmar).toHaveBeenCalledTimes(1);
+      expect(TestBed.inject(Router).url).toBe('/ofertas/7');
+    });
+
+    it('US17 CA10: depois da falha, tocar de novo pergunta outra vez, apaga de novo e o aviso some no novo pedido', async () => {
+      const confirmar = responder(true);
+      apagar.mockReturnValueOnce(throwError(() => new FalhaDeRedeError()));
+      apagar.mockReturnValueOnce(new Subject<void>());
+      const harness = await abrirNoHarness('/ofertas/7');
+      const raiz = harness.routeNativeElement as HTMLElement;
+
+      await excluir(harness);
+      expect(avisoDeFalha(raiz)).toBe(FALHA_AO_EXCLUIR);
+
+      await excluir(harness);
+
+      expect(confirmar).toHaveBeenCalledTimes(2);
+      expect(apagar).toHaveBeenCalledTimes(2);
+      expect(avisoDeFalha(raiz)).toBeUndefined();
+    });
+
+    it('US17 CA10: depois da falha, recusar a nova pergunta mantém o aviso e não apaga', async () => {
+      const confirmar = responder(true);
+      apagar.mockReturnValueOnce(throwError(() => new FalhaDeRedeError()));
+      const harness = await abrirNoHarness('/ofertas/7');
+      const raiz = harness.routeNativeElement as HTMLElement;
+
+      await excluir(harness);
+      confirmar.mockReturnValue(false);
+      await excluir(harness);
+
+      expect(apagar).toHaveBeenCalledTimes(1);
+      expect(avisoDeFalha(raiz)).toBe(FALHA_AO_EXCLUIR);
+    });
   });
 });

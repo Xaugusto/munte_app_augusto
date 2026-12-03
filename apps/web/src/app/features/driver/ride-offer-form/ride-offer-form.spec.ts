@@ -7,7 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { routes } from '../../../app.routes';
 import { Neighborhood } from '../../../core/models/neighborhood';
-import { NovaRideOffer, RideOffer } from '../../../core/models/ride-offer';
+import { NovaRideOffer, RideOffer, RideOfferDetalhada } from '../../../core/models/ride-offer';
 import { AuthService, FalhaDeRedeError } from '../../../core/services/auth.service';
 import { NeighborhoodService } from '../../../core/services/neighborhood.service';
 import { RideOfferService } from '../../../core/services/ride-offer.service';
@@ -46,6 +46,24 @@ function ofertaCriada(nova: NovaRideOffer): RideOffer {
   };
 }
 
+// A oferta 42 como a tela /ofertas/<id> a busca depois de publicar (o resolver só abre os
+// detalhes se ela existir).
+const OFERTA_PUBLICADA: RideOfferDetalhada = {
+  id: '42',
+  driverId: 'fulano@alunos.utfpr.edu.br',
+  direction: 'outbound',
+  neighborhoodId: '1',
+  pickupPointId: '2',
+  departureTime: '2026-12-01T10:30:00.000Z',
+  totalSeats: 3,
+  availableSeats: 3,
+  status: 'available',
+  notes: '',
+  createdAt: '2026-11-24T12:00:00.000Z',
+  neighborhood: { id: '1', name: 'Centro' },
+  pickupPoint: { id: '2', neighborhoodId: '1', label: 'Igreja matriz', order: 2 },
+};
+
 let criar: ReturnType<typeof vi.fn>;
 let handleError: ReturnType<typeof vi.fn>;
 
@@ -66,7 +84,10 @@ function configurar(comSessao: boolean): void {
       },
       { provide: NeighborhoodService, useValue: { listar: () => of(BAIRROS) } },
       // buscarPorId: a tela /ofertas/<id>, para onde o formulário leva depois de publicar.
-      { provide: RideOfferService, useValue: { criar, buscarPorId: () => of(null) } },
+      {
+        provide: RideOfferService,
+        useValue: { criar, buscarPorId: () => of(OFERTA_PUBLICADA) },
+      },
     ],
   });
 }

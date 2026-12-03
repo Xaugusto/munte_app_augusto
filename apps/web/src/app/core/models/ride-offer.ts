@@ -32,6 +32,9 @@ export type NovaRideOffer = Pick<
   'direction' | 'neighborhoodId' | 'pickupPointId' | 'departureTime' | 'totalSeats' | 'notes'
 >;
 
+// O que a edição pode trocar numa oferta publicada (US17 CA2): sentido, bairro e ponto, não.
+export type MudancaDaOferta = Pick<RideOffer, 'departureTime' | 'totalSeats' | 'notes'>;
+
 // A oferta com o bairro e o ponto embutidos (o RideOfferService pede à REST do Supabase): o
 // bairro vem sem a lista de pontos.
 export interface RideOfferDetalhada extends RideOffer {
