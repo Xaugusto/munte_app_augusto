@@ -1,0 +1,99 @@
+@let departureTime = form.controls.departureTime;
+@let seats = form.controls.seats;
+@let notes = form.controls.notes;
+
+<section class="mx-auto flex w-full max-w-md flex-col gap-4 rounded-lg border border-borda bg-superficie p-6">
+  <h1 class="text-2xl font-semibold text-texto">Editar oferta</h1>
+
+  <!-- O trajeto não se troca (CA2): para outro trajeto, publica-se outra oferta. -->
+  <dl class="flex flex-col gap-3">
+    <div class="flex flex-col gap-1">
+      <dt class="text-sm font-semibold text-texto-suave">Sentido</dt>
+      <dd class="text-base text-texto">{{ oferta().direction === 'outbound' ? 'Ida' : 'Volta' }}</dd>
+    </div>
+    <div class="flex flex-col gap-1">
+      <dt class="text-sm font-semibold text-texto-suave">Bairro</dt>
+      <dd class="text-base text-texto">{{ oferta().neighborhood.name }}</dd>
+    </div>
+    <div class="flex flex-col gap-1">
+      <dt class="text-sm font-semibold text-texto-suave">Ponto</dt>
+      <dd class="text-base text-texto">{{ oferta().pickupPoint.label }}</dd>
+    </div>
+  </dl>
+
+  <form [formGroup]="form" class="flex flex-col gap-4">
+    <div class="flex flex-col gap-2">
+      <label for="departureTime" class="text-sm font-semibold text-texto">Horário</label>
+      <input
+        id="departureTime"
+        type="datetime-local"
+        formControlName="departureTime"
+        [attr.aria-invalid]="departureTime.invalid && departureTime.touched ? 'true' : null"
+        [attr.aria-describedby]="
+          departureTime.invalid && departureTime.touched ? 'departureTime-erro' : null
+        "
+        class="rounded-lg border border-borda bg-superficie px-3 py-2 text-base text-texto
+               focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+      />
+      @if (departureTime.invalid && departureTime.touched) {
+        <p id="departureTime-erro" role="alert" class="text-sm font-semibold text-perigo">
+          @for (erro of departureTime.errors | keyvalue; track erro.key) {
+            {{ mensagensDeErro[erro.key] }}
+          }
+        </p>
+      }
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <label for="seats" class="text-sm font-semibold text-texto">Vagas</label>
+      <input
+        id="seats"
+        type="number"
+        formControlName="seats"
+        [attr.aria-invalid]="seats.invalid && seats.touched ? 'true' : null"
+        [attr.aria-describedby]="seats.invalid && seats.touched ? 'seats-erro' : null"
+        class="rounded-lg border border-borda bg-superficie px-3 py-2 text-base text-texto
+               focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+      />
+      @if (seats.invalid && seats.touched) {
+        <p id="seats-erro" role="alert" class="text-sm font-semibold text-perigo">
+          @for (erro of seats.errors | keyvalue; track erro.key) {
+            {{ mensagensDeErro[erro.key] }}
+          }
+        </p>
+      }
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <label for="notes" class="text-sm font-semibold text-texto">Observações</label>
+      <textarea
+        id="notes"
+        formControlName="notes"
+        rows="3"
+        [attr.aria-invalid]="notes.invalid && notes.touched ? 'true' : null"
+        [attr.aria-describedby]="notes.invalid && notes.touched ? 'notes-erro' : null"
+        class="rounded-lg border border-borda bg-superficie px-3 py-2 text-base text-texto
+               focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+      ></textarea>
+      @if (notes.invalid && notes.touched) {
+        <p id="notes-erro" role="alert" class="text-sm font-semibold text-perigo">
+          @for (erro of notes.errors | keyvalue; track erro.key) {
+            {{ mensagensDeErro[erro.key] }}
+          }
+        </p>
+      }
+    </div>
+
+    <button
+      type="submit"
+      [disabled]="form.invalid"
+      class="rounded-lg border border-primaria bg-primaria px-4 py-2 text-sm font-semibold text-white
+             hover:border-primaria-hover hover:bg-primaria-hover
+             focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25
+             disabled:cursor-not-allowed disabled:border-desabilitado disabled:bg-desabilitado
+             disabled:text-desabilitado-texto disabled:opacity-65"
+    >
+      Salvar
+    </button>
+  </form>
+</section>

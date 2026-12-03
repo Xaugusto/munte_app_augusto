@@ -38,6 +38,15 @@ export const routes: Routes = [
           import('./features/passenger/ride-search/ride-search').then((m) => m.RideSearch),
         canActivate: [authGuard],
       },
+      // Antes de ofertas/:id, como a edição é o caminho mais específico da mesma oferta.
+      {
+        path: 'ofertas/:id/editar',
+        loadComponent: () =>
+          import('./features/driver/ride-offer-edit/ride-offer-edit').then((m) => m.RideOfferEdit),
+        canActivate: [authGuard],
+        // A oferta chega pronta ao input `oferta` da tela; a inexistente nem abre a edição (CA8).
+        resolve: { oferta: rideOfferResolver },
+      },
       // Depois de ofertas/nova: senão "nova" seria lida como o :id de uma oferta.
       {
         path: 'ofertas/:id',

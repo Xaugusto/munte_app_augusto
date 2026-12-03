@@ -8,7 +8,12 @@ import { NovaRideOffer, RideDirection } from '../../../core/models/ride-offer';
 import { FalhaDeRedeError } from '../../../core/services/auth.service';
 import { NeighborhoodService } from '../../../core/services/neighborhood.service';
 import { RideOfferService } from '../../../core/services/ride-offer.service';
-import { horarioFuturo } from './horario-futuro.validator';
+import {
+  mensagensDeErroDaOferta,
+  validadoresDasObservacoes,
+  validadoresDasVagas,
+  validadoresDoHorario,
+} from './regras-da-oferta';
 
 @Component({
   selector: 'app-ride-offer-form',
@@ -32,16 +37,9 @@ export class RideOfferForm implements PodeSair {
     }),
     neighborhoodId: new FormControl('', { nonNullable: true, validators: Validators.required }),
     pickupPointId: new FormControl('', { nonNullable: true, validators: Validators.required }),
-    departureTime: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, horarioFuturo],
-    }),
-    seats: new FormControl<number | null>(null, [
-      Validators.required,
-      Validators.min(1),
-      Validators.max(4),
-    ]),
-    notes: new FormControl('', { nonNullable: true, validators: Validators.maxLength(200) }),
+    departureTime: new FormControl('', { nonNullable: true, validators: validadoresDoHorario }),
+    seats: new FormControl<number | null>(null, validadoresDasVagas),
+    notes: new FormControl('', { nonNullable: true, validators: validadoresDasObservacoes }),
   });
 
   private readonly selectedNeighborhoodId = toSignal(
@@ -55,13 +53,7 @@ export class RideOfferForm implements PodeSair {
         ?.pickupPoints ?? [],
   );
 
-  protected readonly mensagensDeErro: Record<string, string> = {
-    required: 'preenchimento obrigatório',
-    min: 'mínimo 1 vaga',
-    max: 'máximo 4 vagas',
-    horarioFuturo: 'precisa ser no futuro',
-    maxlength: 'máximo 200 caracteres',
-  };
+  protected readonly mensagensDeErro = mensagensDeErroDaOferta;
 
   // O servidor não respondeu ao publicar (CA11): o formulário fica como estava, com o aviso.
   protected readonly falhaDeRede = signal(false);
