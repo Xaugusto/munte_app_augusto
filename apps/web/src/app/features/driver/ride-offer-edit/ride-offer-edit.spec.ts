@@ -3,10 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { routes } from '../../../app.routes';
-import { RideOfferDetalhada } from '../../../core/models/ride-offer';
+import { MudancaDaOferta, RideOffer, RideOfferDetalhada } from '../../../core/models/ride-offer';
 import { AuthService } from '../../../core/services/auth.service';
+import { EnderecoService } from '../../../core/services/endereco.service';
 import { RideOfferService } from '../../../core/services/ride-offer.service';
 import { RideOfferEdit } from './ride-offer-edit';
 
@@ -31,9 +32,13 @@ const OFERTA: RideOfferDetalhada = {
 };
 
 let buscarPorId: ReturnType<typeof vi.fn>;
+let atualizar: ReturnType<typeof vi.fn>;
 
 function configurar(comSessao: boolean): void {
   buscarPorId = vi.fn(() => of(OFERTA));
+  atualizar = vi.fn((id: string, mudanca: MudancaDaOferta): Observable<RideOffer> =>
+    of({ ...OFERTA, id, ...mudanca, availableSeats: mudanca.totalSeats }),
+  );
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes, withComponentInputBinding()),
@@ -45,7 +50,10 @@ function configurar(comSessao: boolean): void {
           restaurarSessao: () => Promise.resolve(),
         },
       },
-      { provide: RideOfferService, useValue: { buscarPorId } },
+      { provide: RideOfferService, useValue: { buscarPorId, atualizar } },
+      // Depois de salvar, a tela de detalhes abre; a oferta de teste não tem CEP, então o
+      // ViaCEP não é consultado.
+      { provide: EnderecoService, useValue: { buscarPorCep: vi.fn() } },
     ],
   });
 }
@@ -229,5 +237,63 @@ describe('RideOfferEdit (edição da oferta, US17)', () => {
         expect(botaoSalvar(raiz).disabled).toBe(true);
       },
     );
+  });
+
+  describe('CA2: salvar a edição', () => {
+    // O datetime-local entrega o texto em hora local; o ISO esperado sai do mesmo texto pelo
+    // mesmo caminho, então o teste vale em qualquer fuso da máquina.
+    const HORARIO_DIGITADO = '2026-12-02T18:15';
+
+    it('salvar envia ao service o id e os valores digitados, com o horário em ISO', async () => {
+      const { harness, raiz } = await abrirEdicao();
+      digitar(harness, campoPorRotulo<HTMLInputElement>(raiz, 'Horário'), HORARIO_DIGITADO);
+      digitar(harness, campoPorRotulo<HTMLInputElement>(raiz, 'Vagas'), '2');
+      digitar(harness, campoPorRotulo<HTMLTextAreaElement>(raiz, 'Observações'), 'Saio pontual');
+
+      botaoSalvar(raiz).click();
+      await harness.fixture.whenStable();
+
+      expect(atualizar).toHaveBeenCalledTimes(1);
+      expect(atualizar).toHaveBeenCalledWith('7', {
+        departureTime: new Date(HORARIO_DIGITADO).toISOString(),
+        totalSeats: 2,
+        notes: 'Saio pontual',
+      } satisfies MudancaDaOferta);
+    });
+
+    it('salvar sem mexer em nada envia os valores atuais da oferta', async () => {
+      const { harness, raiz } = await abrirEdicao();
+
+      botaoSalvar(raiz).click();
+      await harness.fixture.whenStable();
+
+      expect(atualizar).toHaveBeenCalledWith('7', {
+        departureTime: SAIDA.toISOString(),
+        totalSeats: 3,
+        notes: 'Espero 5 minutos',
+      } satisfies MudancaDaOferta);
+    });
+
+    it('depois de salvar, leva o motorista a /ofertas/<id>?atualizada=1', async () => {
+      const { harness, raiz } = await abrirEdicao();
+      digitar(harness, campoPorRotulo<HTMLInputElement>(raiz, 'Vagas'), '2');
+
+      botaoSalvar(raiz).click();
+      await harness.fixture.whenStable();
+
+      expect(TestBed.inject(Router).url).toBe('/ofertas/7?atualizada=1');
+    });
+
+    // O Enter num campo dispara o submit do formulário sem passar pelo botão desligado.
+    it('com campo inválido, o submit do formulário não chama o service', async () => {
+      const { harness, raiz } = await abrirEdicao();
+      digitar(harness, campoPorRotulo<HTMLInputElement>(raiz, 'Vagas'), '5');
+
+      raiz.querySelector('form')!.dispatchEvent(new Event('submit'));
+      await harness.fixture.whenStable();
+
+      expect(atualizar).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe('/ofertas/7/editar');
+    });
   });
 });

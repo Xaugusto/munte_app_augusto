@@ -1,7 +1,9 @@
 import { KeyValuePipe } from '@angular/common';
-import { Component, OnInit, input } from '@angular/core';
+import { Component, OnInit, inject, input } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { RideOfferDetalhada } from '../../../core/models/ride-offer';
+import { RideOfferService } from '../../../core/services/ride-offer.service';
 import {
   mensagensDeErroDaOferta,
   validadoresDasObservacoes,
@@ -26,6 +28,9 @@ function paraHorarioLocal(iso: string): string {
   templateUrl: './ride-offer-edit.html',
 })
 export class RideOfferEdit implements OnInit {
+  private readonly rideOfferService = inject(RideOfferService);
+  private readonly router = inject(Router);
+
   // A oferta, buscada pelo rideOfferResolver antes de a tela abrir, via withComponentInputBinding().
   readonly oferta = input.required<RideOfferDetalhada>();
 
@@ -46,5 +51,24 @@ export class RideOfferEdit implements OnInit {
       seats: oferta.totalSeats,
       notes: oferta.notes,
     });
+  }
+
+  // O botão desligado não basta: o submit do formulário (ex.: Enter) chega aqui sem passar por ele.
+  protected salvar(): void {
+    if (this.form.invalid) return;
+
+    // Daqui em diante o formulário é válido (CA3): as vagas já estão preenchidas.
+    const { departureTime, seats, notes } = this.form.getRawValue();
+    const id = this.oferta().id;
+    this.rideOfferService
+      .atualizar(id, {
+        // O datetime-local entrega "AAAA-MM-DDTHH:mm" em hora local; new Date lê assim e o ISO sai em UTC.
+        departureTime: new Date(departureTime).toISOString(),
+        totalSeats: seats as number,
+        notes,
+      })
+      .subscribe(() => {
+        void this.router.navigate(['/ofertas', id], { queryParams: { atualizada: 1 } });
+      });
   }
 }

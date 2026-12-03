@@ -24,10 +24,11 @@ export class RideOfferDetail {
   private readonly enderecoService = inject(EnderecoService);
   private readonly sessao = inject(AuthService).sessao;
 
-  // A oferta, buscada pelo rideOfferResolver antes de a tela abrir, e ?publicada da URL, via
-  // withComponentInputBinding(). Oferta inexistente não chega aqui: vai à página não encontrada.
+  // A oferta, buscada pelo rideOfferResolver antes de a tela abrir, e ?publicada e ?atualizada da
+  // URL, via withComponentInputBinding(). Oferta inexistente não chega aqui: vai à página não encontrada.
   readonly oferta = input.required<RideOfferDetalhada>();
   readonly publicada = input<string>();
+  readonly atualizada = input<string>();
 
   // Endereço do ponto de encontro, consultado pelo CEP assim que a oferta chega. Fica à parte
   // da oferta: o restante dos detalhes não espera por ele.

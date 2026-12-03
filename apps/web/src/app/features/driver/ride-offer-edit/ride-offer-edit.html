@@ -21,7 +21,7 @@
     </div>
   </dl>
 
-  <form [formGroup]="form" class="flex flex-col gap-4">
+  <form [formGroup]="form" (ngSubmit)="salvar()" class="flex flex-col gap-4">
     <div class="flex flex-col gap-2">
       <label for="departureTime" class="text-sm font-semibold text-texto">Horário</label>
       <input

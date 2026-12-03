@@ -227,6 +227,25 @@ describe('RideOfferDetail (tela da oferta)', () => {
     expect(raiz.textContent).not.toContain('Oferta publicada.');
   });
 
+  it('US17 CA2: com ?atualizada=1, mostra o aviso "Oferta atualizada." e os dados da oferta', async () => {
+    buscarPorId.mockReturnValue(
+      of(oferta({ totalSeats: 2, availableSeats: 2, notes: 'Saio pontual' })),
+    );
+
+    const raiz = await abrir('/ofertas/7?atualizada=1');
+
+    expect(raiz.querySelector('[role="status"]')?.textContent?.trim()).toBe('Oferta atualizada.');
+    expect(valorDe(raiz, 'Vagas')).toBe('2');
+    expect(valorDe(raiz, 'Observações')).toBe('Saio pontual');
+  });
+
+  it('US17 CA2: sem ?atualizada, o aviso "Oferta atualizada." não aparece', async () => {
+    const raiz = await abrir('/ofertas/7');
+
+    expect(valorDe(raiz, 'Sentido')).toBe('Ida');
+    expect(raiz.textContent).not.toContain('Oferta atualizada.');
+  });
+
   it('US17 CA8: id de oferta inexistente leva à página não encontrada, sem abrir os detalhes', async () => {
     buscarPorId.mockReturnValue(of(null));
 
