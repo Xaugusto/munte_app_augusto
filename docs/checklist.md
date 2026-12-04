@@ -55,7 +55,7 @@
 
 - [x] **ID1:** Desenvolver protótipos navegáveis (ex: gerados via Stitch e refinados no Figma) que demonstram compreensão das diretrizes de usabilidade, com link público disponibilizado no repositório.
 - [x] **ID2:** Projetar interfaces responsivas com a abordagem Mobile-First, garantindo que o layout se adapte perfeitamente a diferentes resoluções (celulares, tablets e desktops).
-- [ ] **ID3:** Projetar a experiência de aplicativo nativo (PWA), configurando o manifest.webmanifest (ícones, cores de tema, splash screen e modo de exibição standalone) e prevendo o comportamento visual da interface em estados offline.
+- [x] **ID3:** Projetar a experiência de aplicativo nativo (PWA), configurando o manifest.webmanifest (ícones, cores de tema, splash screen e modo de exibição standalone) e prevendo o comportamento visual da interface em estados offline.
 
 ## RA2 — Componentização e UI Declarativa Moderna
 
@@ -83,14 +83,14 @@
 - [x] **ID16:** Configurar rotas dinâmicas utilizando a API funcional moderna (provideRouter) e habilitar a passagem automática de parâmetros ativando a função withComponentInputBinding().
 - [x] **ID17:** Passar e consumir dados entre telas capturando os parâmetros da rota (URL) diretamente através da função moderna Signal input() no componente de destino.
 - [x] **ID18:** Criar uma estrutura de navegação aninhada (rotas filhas) para representar hierarquias de layout.
-- [ ] **ID19:** Aplicar Functional Route Guards para controle de acesso (autenticação) e Resolvers para pré-carregamento de dados antes da transição da tela. Na régua v1.6.0, o `authGuard` deve esperar a restauração da sessão pelo `supabase-js` antes de decidir.
+- [x] **ID19:** Aplicar Functional Route Guards para controle de acesso (autenticação) e Resolvers para pré-carregamento de dados antes da transição da tela. Na régua v1.6.0, o `authGuard` deve esperar a restauração da sessão pelo `supabase-js` antes de decidir.
 
 ## RA6 — Integração de APIs e Assincronismo (BaaS)
 
 - [x] **ID20:** Realizar requisições assíncronas (GET) a uma API pública.
-- [ ] **ID21:** Implementar o fluxo de Autenticação e Gerenciamento de Sessão com Supabase Auth: `signInWithOtp`, retorno pelo link, sessão no `AuthService`, só `@alunos.utfpr.edu.br` e link válido por 1 hora (sem senha e sem cadastro manual).
-- [ ] **ID22:** Realizar o ciclo completo de operações CRUD (GET, POST, PUT, PATCH, DELETE) conectando a aplicação a um Backend-as-a-Service (Supabase) na Entrega 3 — é a migração da fonte de dados, não a do login.
-- [ ] **ID23:** Implementar Functional Interceptors para tratar erros de forma centralizada e injetar o token só na API do app (`API_URL`), e apenas com sessão ativa — nunca no ViaCEP.
+- [x] **ID21:** Implementar o fluxo de Autenticação e Gerenciamento de Sessão com Supabase Auth: `signInWithOtp`, retorno pelo link, sessão no `AuthService`, só `@alunos.utfpr.edu.br` e link válido por 1 hora (sem senha e sem cadastro manual).
+- [x] **ID22:** Realizar o ciclo completo de operações CRUD (GET, POST, PUT, PATCH, DELETE) conectando a aplicação a um Backend-as-a-Service (Supabase) na Entrega 3 — é a migração da fonte de dados, não a do login.
+- [x] **ID23:** Implementar Functional Interceptors para tratar erros de forma centralizada e injetar o token só na API do app (`API_URL`), e apenas com sessão ativa — nunca no ViaCEP.
 - [x] **ID24:** Aplicar validações em Formulários Reativos, exibindo mensagens de erro claras e desabilitando o botão de submit com base na validade do formulário.
 - [x] **ID25:** Fazer a ponte entre o assincronismo e a reatividade utilizando toSignal() e toObservable(), integrando RxJS com o ecossistema de Signals.
 

@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { OnlineStatusService } from '../../../core/services/online-status.service';
 import { Footer } from '../footer/footer';
 import { Header } from '../header/header';
 
@@ -10,4 +11,6 @@ import { Header } from '../header/header';
   templateUrl: './shell.html',
   host: { class: 'flex min-h-screen flex-col bg-background text-texto' },
 })
-export class Shell {}
+export class Shell {
+  protected readonly onlineStatus = inject(OnlineStatusService);
+}

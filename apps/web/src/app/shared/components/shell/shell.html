@@ -1,4 +1,16 @@
 <app-header />
+@if (!onlineStatus.online()) {
+  <div
+    class="border-b border-alerta/40 bg-alerta/10 px-4 py-3 text-sm text-texto"
+    role="status"
+    aria-live="polite"
+  >
+    <p class="mx-auto max-w-4xl font-semibold">Sem conexão com a internet.</p>
+    <p class="mx-auto max-w-4xl text-texto-suave">
+      Você pode ver o que já está aberto. Ações que dependem do servidor ficam indisponíveis até a conexão voltar.
+    </p>
+  </div>
+}
 <main class="flex-1 p-4 md:p-8">
   <router-outlet />
 </main>
