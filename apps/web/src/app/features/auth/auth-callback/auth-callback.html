@@ -1,0 +1,34 @@
+<section class="mx-auto flex w-full max-w-md flex-col gap-4 rounded-lg border border-borda bg-superficie p-6">
+  @switch (estado()) {
+    @case ('link-invalido') {
+      <p role="alert" class="text-sm font-semibold text-perigo">
+        e-mail não permitido ou link inválido
+      </p>
+      <a
+        routerLink="/entrar"
+        class="text-sm font-semibold text-primaria hover:text-primaria-hover
+               focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+      >
+        Solicitar novo link
+      </a>
+    }
+    @case ('falha-de-comunicacao') {
+      <p role="alert" class="text-sm font-semibold text-perigo">
+        Não foi possível concluir seu acesso. Verifique sua conexão e tente novamente.
+      </p>
+      <button
+        type="button"
+        (click)="concluirAcesso()"
+        class="rounded-lg border border-primaria bg-primaria px-4 py-2 text-sm font-semibold text-white
+               hover:border-primaria-hover hover:bg-primaria-hover
+               focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+      >
+        Tentar novamente
+      </button>
+    }
+    @default {
+      <h1 class="text-2xl font-semibold text-texto">Confirmando seu acesso</h1>
+      <p class="text-sm text-texto-suave">Aguarde enquanto conferimos o link de confirmação.</p>
+    }
+  }
+</section>

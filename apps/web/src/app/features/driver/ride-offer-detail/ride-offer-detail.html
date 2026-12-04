@@ -1,0 +1,98 @@
+<section class="mx-auto flex w-full max-w-md flex-col gap-4 rounded-lg border border-borda bg-superficie p-6">
+  @if (oferta(); as oferta) {
+    @if (publicada()) {
+      <p role="status" class="text-sm font-semibold text-sucesso">Oferta publicada.</p>
+    }
+    @if (atualizada()) {
+      <p role="status" class="text-sm font-semibold text-sucesso">Oferta atualizada.</p>
+    }
+    <h1 class="text-2xl font-semibold text-texto">Oferta de carona</h1>
+    @let ponto = oferta.pickupPoint.label;
+    <dl class="flex flex-col gap-3">
+      <div class="flex flex-col gap-1">
+        <dt class="text-sm font-semibold text-texto-suave">Sentido</dt>
+        <dd class="text-base text-texto">{{ oferta.direction === 'outbound' ? 'Ida' : 'Volta' }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-sm font-semibold text-texto-suave">Bairro</dt>
+        <dd class="text-base text-texto">{{ oferta.neighborhood.name }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-sm font-semibold text-texto-suave">Ponto</dt>
+        <dd class="text-base text-texto">{{ ponto }}</dd>
+      </div>
+      @let consulta = endereco();
+      @if (consulta && consulta.estado !== 'sem-cep') {
+        <div class="flex flex-col gap-1">
+          <dt class="text-sm font-semibold text-texto-suave">Endereço</dt>
+          <dd class="text-base text-texto">
+            @switch (consulta.estado) {
+              @case ('carregando') {
+                Carregando endereço…
+              }
+              @case ('ok') {
+                {{ consulta.endereco.logradouro }} — {{ consulta.endereco.bairro }},
+                {{ consulta.endereco.localidade }}/{{ consulta.endereco.uf }}
+              }
+              @case ('indisponivel') {
+                Endereço indisponível.
+              }
+            }
+          </dd>
+        </div>
+      }
+      <div class="flex flex-col gap-1">
+        <dt class="text-sm font-semibold text-texto-suave">Trajeto</dt>
+        <dd class="text-base text-texto">
+          @if (oferta.direction === 'outbound') {
+            {{ ponto }} → {{ pontoNaFaculdade }}
+          } @else {
+            {{ pontoNaFaculdade }} → {{ ponto }}
+          }
+        </dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-sm font-semibold text-texto-suave">Horário</dt>
+        <dd class="text-base text-texto">{{ oferta.departureTime | date: "dd/MM 'às' HH:mm" }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-sm font-semibold text-texto-suave">Vagas</dt>
+        <dd class="text-base text-texto">{{ oferta.availableSeats }}</dd>
+      </div>
+      @if (oferta.notes) {
+        <div class="flex flex-col gap-1">
+          <dt class="text-sm font-semibold text-texto-suave">Observações</dt>
+          <dd class="text-base text-texto">{{ oferta.notes }}</dd>
+        </div>
+      }
+    </dl>
+    @if (podeAlterar()) {
+      <div class="flex flex-col gap-2">
+        <a
+          [routerLink]="['/ofertas', oferta.id, 'editar']"
+          class="rounded-lg border border-primaria bg-primaria px-4 py-2 text-center text-sm font-semibold text-white
+                 hover:border-primaria-hover hover:bg-primaria-hover
+                 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25"
+        >
+          Editar
+        </a>
+        <button
+          type="button"
+          (click)="excluir()"
+          [disabled]="excluindo()"
+          class="rounded-lg border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto
+                 hover:border-primaria-hover hover:text-primaria-hover
+                 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primaria/25
+                 disabled:cursor-not-allowed disabled:opacity-65"
+        >
+          {{ excluindo() ? 'Excluindo…' : 'Excluir' }}
+        </button>
+        @if (falhaAoExcluir()) {
+          <p role="alert" class="text-sm font-semibold text-perigo">
+            Não foi possível excluir a oferta. Verifique sua conexão e tente novamente.
+          </p>
+        }
+      </div>
+    }
+  }
+</section>

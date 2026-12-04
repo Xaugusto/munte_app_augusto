@@ -49,7 +49,9 @@ e assume a responsabilidade técnica. A IA apenas traduz as suas decisões em si
 - **Dados:** sem backend próprio — um **BaaS** (ex.: Supabase, PocketBase) fornece
   autenticação, banco e API. A escolha do BaaS e do framework CSS é da equipe, mas é
   única e definitiva para o semestre — trocar no meio invalida o `architecture.md` e
-  todas as specs que apontam para ele.
+  todas as specs que apontam para ele. Aqui as frentes são separadas: o
+  `architecture.md` v1.6.0 define o auth no Supabase Auth; os dados do app seguem no
+  json-server até a Entrega 3.
 > Os exemplos deste guia usam o tema de **caronas** (2026/2). O método não muda com o
 > tema: troque "carona" pelo objeto do seu semestre e tudo continua valendo.
 
@@ -203,7 +205,7 @@ agente mais inventa sozinho quando o documento é omisso:
 | **Camada de dados** | O componente pode chamar o `HttpClient`? | "Nenhum componente injeta `HttpClient`. Todo acesso a dados passa por um Service em `core/data/`, injetado com `inject()`. O componente pede dados e não sabe que HTTP existe." |
 | **Estado** | Onde mora o estado, e como a tela reage a ele? | "Estado em `signal()` dentro do Service; derivações em `computed()`; a tela lê o signal. Nada de `BehaviorSubject` exposto ao componente, e `effect()` só para efeito colateral de verdade." |
 | **Fronteira assíncrona** | Onde o RxJS termina e o signal começa? | "O Service converte a resposta com `toSignal()`; o componente recebe signal, nunca Observable cru." |
-| **Autenticação** | Como o app sabe quem é o usuário? | "Sessão do BaaS; o token entra em toda requisição por um *functional interceptor*, e as rotas privadas usam um *functional guard*. Nenhum componente lê o token direto." |
+| **Autenticação** | Como o app sabe quem é o usuário? | "Sessão mantida pelo `supabase-js` e encapsulada no `AuthService`; o guard espera a restauração antes de decidir; o interceptor envia o token só para a `API_URL`, com sessão ativa, nunca para o ViaCEP. Nenhum componente lê o token direto." |
 | **Erro** | Quem trata falha de rede, e o que a tela mostra? | "Interceptor trata o erro de forma centralizada; o Service expõe um signal de estado (`carregando`/`erro`) e a tela decide o que exibir com `@if`." |
 
 > 📌 **A decisão da camada de dados é a que você vai *sentir*.** Nesta disciplina o
@@ -211,6 +213,10 @@ agente mais inventa sozinho quando o documento é omisso:
 > estiver isolado nos Services, a migração reescreve alguns arquivos e **nenhuma
 > tela**. Se `HttpClient` estiver espalhado pelos componentes, a E3 vira caça ao
 > tesouro. As outras decisões são organização; esta é dinheiro no banco.
+>
+> A autenticação não entra nessa regra de migração de dados: trocar o login para o
+> Supabase Auth altera `AuthService`, telas, guard e interceptor — não é a mesma
+> mudança dos Services. As duas frentes podem andar em tempos diferentes.
 
 #### O que o documento NÃO contém (anti-padrões)
 

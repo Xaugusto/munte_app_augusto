@@ -1,41 +1,178 @@
+<h1 align="center">🚗 Munte app</h1>
 
-# Munte app
+<p align="center">
+  Caronas voluntárias e sem custo para a comunidade da UTFPR.<br>
+  Quem tem vaga oferece, quem precisa de carona encontra, e o match acontece em poucos toques.
+</p>
 
-Plataforma voluntária e sem custos para conectar alunos e servidores da UTFPR que oferecem e buscam caronas diárias para o campus, organizadas por 23 bairros e 3 pontos de referência fixos por região.
+<p align="center">
+  <img src="https://img.shields.io/badge/Angular-DD0031?style=for-the-badge&logo=angular&logoColor=white" alt="Angular">
+  <img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
+  <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase">
+  <img src="https://img.shields.io/badge/Figma-F24E1E?style=for-the-badge&logo=figma&logoColor=white" alt="Figma">
+</p>
 
-## Autores
+---
 
-- Erick Souza — [@limerick28](https://github.com/limerick28)
+## 💡 Sobre o projeto
+
+Plataforma voluntária e sem custos para conectar alunos de graduação da UTFPR que oferecem e buscam caronas diárias para o campus, organizadas por **23 bairros** e **3 pontos de referência fixos** por região.
+
+- 🧑‍✈️ **Motorista:** informa ida e/ou volta, ponto de referência, horário e vagas, e aceita ou recusa solicitações.
+- 🙋 **Carona:** filtra por bairro e horário, solicita vaga e acompanha tudo em Minhas Caronas.
+- 🔔 **Sino de notificações:** avisa novas solicitações e respostas.
+- 🔐 **Acesso:** login por e-mail institucional (@alunos.utfpr.edu.br) com link de confirmação, só com vínculo ativo.
+
+## 👥 Autores
+
+- Erick De Lima Oliveira" — [@limerick28](https://github.com/limerick28)
 - Augusto Emanuel Pereira — [@Xaugusto](https://github.com/Xaugusto)
 - Gabriel Buczak — [@gabrielbucz](https://github.com/gabrielbucz)
 
-## Documentação Técnica
+## 📚 Documentação Técnica
 
-- [PRD](docs/prd.md) · [Architecture/SSD](docs/architecture.md) · [Checklist](docs/checklist.md)
-- **Protótipo (Stitch/Figma):** [link público]
+| Documento | O que é |
+| --- | --- |
+| [PRD](docs/prd.md) | O que o produto faz: visão, histórias, regras de negócio |
+| [Architecture/SSD](docs/architecture.md) | Como será construído: estrutura, dados e padrões |
+| [Design Tokens](docs/design-tokens.md) | Paleta, tipografia, espaçamento e identidade PWA |
+| [Checklist](docs/checklist.md) | Indicadores da disciplina |
 
-## Modelagem de Dados (Diagrama ER)
+## 🗂️ Modelo de dados (ER)
 
 ```mermaid
 erDiagram
+    USER ||--o{ VEHICLE : owns
+    USER ||--o{ RIDE_OFFER : creates
+    USER ||--o{ RIDE_REQUEST : makes
+    USER ||--o{ NOTIFICATION : receives
+    USER {
+        string id PK
+        string name
+        string email
+        string utfappsId
+        string avatarUrl
+    }
+    VEHICLE {
+        string id PK
+        string driverId FK
+        string plate
+        string model
+        string color
+        int seats
+        boolean isActive
+    }
+    RIDE_OFFER ||--o{ RIDE_REQUEST : receives
+    RIDE_OFFER {
+        string id PK
+        string driverId FK
+        string vehicleId FK "entra com a US14"
+        string direction
+        string neighborhoodId FK
+        string pickupPointId FK
+        datetime departureTime
+        int totalSeats
+        int availableSeats
+        string status
+        string notes
+        datetime createdAt
+    }
+    RIDE_REQUEST {
+        string id PK
+        string rideOfferId FK
+        string passengerId FK
+        string direction
+        string status
+        datetime requestedAt
+        datetime respondedAt
+    }
+    NEIGHBORHOOD ||--o{ PICKUP_POINT : contains
+    NEIGHBORHOOD {
+        string id PK
+        string name
+    }
+    PICKUP_POINT {
+        string id PK
+        string neighborhoodId FK
+        string label
+        string cep "opcional (US15)"
+        float lat
+        float lng
+        int order
+    }
+    NOTIFICATION {
+        string id PK
+        string userId FK
+        string type
+        string payload
+        boolean read
+        datetime createdAt
+    }
+    MAGIC_LINK {
+        string id PK
+        string email
+        string token
+        datetime expiresAt
+        datetime usedAt
+    }
+    RIDE_OFFER }|--|| NEIGHBORHOOD : belongs_to
+    RIDE_OFFER }|--|| PICKUP_POINT : departs_from
+    RIDE_REQUEST }|--|| USER : passenger
 ```
 
-## Stack
+## 🎨 Protótipo
 
-- **Frontend:** Angular [versão]
-- **Framework CSS:** [Tailwind, PrimeNG, …]
-- **Dados:** json-server (MVP/E2) → [Supabase, PocketBase, …] (E3)
-- **Bibliotecas:** [lista]
+- 🖌️ **Figma:** [Munte App](https://www.figma.com/design/sGZhxiiZS7xKHRMMemq12L/Munte-App?node-id=0-1&t=QfF1ECKpvhtbrU5r-1)
+- ✨ **Stitch:** [Projeto no Stitch](https://stitch.withgoogle.com/projects/18188893525436397761)
 
-## Em produção
+## 🛠️ Stack
 
-- **Aplicação:** [URL no Vercel/Render]
+| Camada | Tecnologia |
+| --- | --- |
+| Frontend | Angular (standalone, Signals, RxJS) |
+| Framework CSS | Tailwind CSS |
+| Dados | Supabase Postgres, pela API REST, com regras por linha (RLS) — `supabase/schema.sql` |
+| Autenticação | Supabase Auth por link de confirmação, sem senha |
+| API pública | ViaCEP (endereço do ponto de encontro pelo CEP) |
+| Testes e qualidade | Vitest, ESLint, Prettier |
 
-## Instruções de Execução
+## 🌐 Em produção
 
-[Passos para configurar e rodar localmente — gerado/refinado no `/utf-setup`.]
+A partir da Entrega 3.
 
-## Telas da Aplicação
+## ▶️ Instruções de Execução
 
-[Imagens de algumas telas.]
-....
+Pré-requisitos: [Node.js](https://nodejs.org/) 20 ou mais novo (com o npm) e o Git.
+
+```bash
+git clone https://github.com/gabrielbucz/munte_app.git
+cd munte_app
+git switch develop
+npm install          # instala as dependências do app (apps/web)
+npm start            # o app Angular, em http://localhost:4200
+```
+
+Os dados vêm do projeto Supabase da equipe (URL e chave publicável em `apps/web/src/environments/`); não há servidor local para subir. As tabelas e as regras por linha estão em `supabase/schema.sql`.
+
+Para entrar no app: na tela **Entrar**, informe um e-mail `@alunos.utfpr.edu.br`. Chega um link de confirmação por e-mail, sem senha e sem cadastro manual; é só tocar nele.
+
+Testes e qualidade, em outro terminal, também na raiz:
+
+```bash
+npm test             # a suíte do Vitest (roda uma vez e mostra o resultado)
+npm run lint         # o ESLint
+```
+
+## 📱 Telas da Aplicação
+
+| Buscar caronas (celular) | Nenhuma carona encontrada (celular) | Detalhes da oferta, com o endereço do ViaCEP (celular) | Gaveta de navegação (celular) |
+| --- | --- | --- | --- |
+| <img src="docs/telas/busca-celular.png" width="200" alt="Busca de caronas no celular, com os 3 pontos do bairro e os cartões"> | <img src="docs/telas/busca-vazia-celular.png" width="200" alt="Busca sem resultado, com os atalhos Ver a Ida e Limpar filtro"> | <img src="docs/telas/detalhe-celular.png" width="200" alt="Detalhes da oferta no celular, com a linha Endereço"> | <img src="docs/telas/gaveta-celular.png" width="200" alt="Gaveta de navegação aberta no celular"> |
+
+| Buscar caronas (desktop) | Detalhes da oferta (desktop) |
+| --- | --- |
+| <img src="docs/telas/busca-desktop.png" width="420" alt="Busca de caronas no desktop"> | <img src="docs/telas/detalhe-desktop.png" width="420" alt="Detalhes da oferta no desktop"> |
+
+| Oferecer carona (desktop) | Início (desktop) |
+| --- | --- |
+| <img src="docs/telas/nova-oferta-desktop.png" width="420" alt="Formulário de nova oferta no desktop"> | <img src="docs/telas/inicio-desktop.png" width="420" alt="Tela Início depois de entrar"> |

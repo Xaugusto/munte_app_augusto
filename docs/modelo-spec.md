@@ -46,8 +46,9 @@ status: rascunho   # rascunho | aprovada
      As telas desta história estão no protótipo e os pontos de desistência estão
      registrados no `docs/prd.md`: cada um deles entra aqui.
      Perguntas que costumam achar o buraco: o que acontece se a pessoa fechar a aba
-     agora? se a conexão cair no meio do envio? se a sessão do BaaS expirar? se a
-     resposta nunca chegar e a tela ficar carregando para sempre? -->
+     agora? se a conexão cair no meio do envio? se a sessão expirar em rota protegida
+     e exigir um novo link de confirmação? se a resposta nunca chegar e a tela ficar
+     carregando para sempre? -->
 
 ## Assume que
 
@@ -55,7 +56,8 @@ status: rascunho   # rascunho | aprovada
      Cada linha precisa de: (1) o que é mentira, (2) a Issue que a desfaz, e
      (3) um `// TODO #<issue>` no código. O auditor final confere as três.
      O caso mais comum aqui: a coleção ainda vive no json-server e só migra
-     para o BaaS na E3. -->
+     para o BaaS na E3. A autenticação é frente separada: a régua v1.6.0
+     define Supabase Auth por link, sem senha, e não depende dessa migração. -->
 
 | Premissa | Issue que fecha |
 | --- | --- |
